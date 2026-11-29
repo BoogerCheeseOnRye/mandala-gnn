@@ -445,3 +445,43 @@ each pass, so pass 1 is not merely an input to pass 3), looping only the finest
 level, and a stop-gradient on the fed-back state to see which part of the gain
 is the extra read and which is gradient flow. Those are listed in
 [../ROADMAP.md](../ROADMAP.md).
+
+## 3D lattices: shells and depth, 2026-11-29
+
+Three attempts at the SecMesh-derived idea (concentric shells, centre-out),
+on the honeycomb drawing, 400 steps, two seeds, `runs/shells-hex`:
+
+| mesh | what it is | wedge_corr | wedge_mse | val_mse |
+|---|---|---|---|---|
+| `hex` | the 2D honeycomb the drawing was made for | **0.921 +- 0.007** | 0.00228 | 0.00189 |
+| `hex3d` | the same points, same edges, with a three-band z | 0.879 +- 0.037 | 0.00323 | 0.00187 |
+| `shells` | phyllotaxis disc, core/mid/rim at three heights | 0.442 +- 0.036 | 0.00094 | 0.00261 |
+| `shells_rewired` | `shells` positions, every edge scrambled | 0.347 +- 0.011 | 0.00100 | 0.00501 |
+| `shells_sym` | 8-fold rings at the same three heights | 0.125 +- 0.017 | 0.00065 | 0.00384 |
+
+`hex3d` is the honest isolation of "does 3D geometry help": identical sampling
+points, identical targets, identical edges, only `pos` gains depth. It is
+**0.879 against 0.921, spreads overlapping** -- depth does not help at this
+scale. It also does not hurt much, which is why the interesting failures are the
+other two.
+
+The shell lattices lose for two reasons that have nothing to do with 3D:
+
+* **Sampling alignment.** A hex node sits on a honeycomb cell centre, so its
+  patch is exactly one hand-drawn cell. A shell node sits wherever the shell
+  put it, so its patch straddles cells. The task is redrawing patches, so
+  misaligned patches are a harder task, not a fairer geometry test.
+* **Symmetry.** The held-out wedge is recovered from the drawing's n-fold
+  symmetry. A phyllotaxis disc has none (0.442); an 8-fold ring lattice has some,
+  but at 8 spokes over 25 rings the model cannot use it, and it collapses to the
+  mean patch (0.125). Note the trap in the last two columns: `shells_sym` has
+  the **lowest** `wedge_mse` in the table and the worst correlation. Predicting
+  the average is a low-MSE, high-error answer -- the rule in `ROADMAP.md` about
+  metrics ranking backwards, in one row.
+
+What survives: the shell lattice still beats its own rewired control
+(0.442 vs 0.347), so the edges are carrying signal; it is the sampling grid and
+the symmetry that decide the task. **No film was made for the 3D geometry** --
+there is nothing here worth animating as a result. The next attempt has to keep
+target alignment and make depth do work (z as the pooled axis, on a radial
+drawing where rings *are* the lattice), which is written up in `ROADMAP.md`.

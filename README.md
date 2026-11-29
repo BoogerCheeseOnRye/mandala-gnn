@@ -5,6 +5,21 @@
 **Weights:** https://huggingface.co/BoogerCheeseOnRye/mandala-gnn  
 **Ablation sweep:** https://huggingface.co/datasets/BoogerCheeseOnRye/mandala-gnn-ablations
 
+![python](https://img.shields.io/badge/python-3.10+-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+![params](https://img.shields.io/badge/parameters-405%2C342-orange)
+![tests](https://img.shields.io/badge/smoke%20suite-passing-brightgreen)
+
+|  |  |
+|---|---|
+| **Task** | masked-patch reconstruction of a hand drawing on a lattice, with a contiguous wedge of the drawing held out and never trained on |
+| **Model** | 405,342 parameters: RBF + angular-harmonic edge features, attention blocks, a chaos pyramid (L0 -> L1 -> L2), a gated residual climb, a patch head |
+| **Geometries** | 14 lattices in one model, 2D and 3D (`--mesh`), plus the controls that make the comparison mean something |
+| **Depth without weights** | `--loop N` re-runs the same weights over their own output: +0.040 wedge r on the honeycomb at two passes |
+| **Films** | [15 s promo](docs/img/mandala-gnn-promo.mp4) and [24 s exploded explainer](docs/img/circuit-explode.mp4), 1080p, streamed on the project page |
+| **Evidence** | every number here comes from a `runs/*/metrics.json`; two seeds and the `rewired` / `none` controls sit next to each claim |
+| **Docs** | [results](docs/results.md) · [roadmap](ROADMAP.md) · [film contract](docs/circuit-video.md) · [promo spec](docs/promo-style.md) · [paper](https://boogercheeseonrye.github.io/mandala-gnn/paper.html) |
+
 ![The live cockpit](docs/img/cockpit.jpg)
 
 A small research prototype built from hand drawings: a geometric GNN whose
@@ -338,3 +353,75 @@ that they were chosen from the drawings, and the sweep then checks whether the
 sketch topology earns its keep. Half of it does: symmetry-aware attention and
 the pyramid clearly pay. The hand-drawn *lattice* does not, at this task scale,
 which is a more useful thing to know than a demo that only shows the good run.
+
+## Repo map
+
+```
+mandalanet/     the model, in torch only (no torch_geometric in the critical path)
+  lattices.py    14 meshes: the hand-read 2D lattices, the 3D ones, and the controls
+  data.py        drawings -> patches on a lattice; the train/val/wedge split
+  graph.py       Graph, spatial pooling, RBF + harmonic edge geometry
+  pyramid.py     the chaos pyramid and its gated climb
+  model.py       MandalaNet: reconstruction head, classification head, --loop
+  train.py       one run -> metrics.json, recon.png, model.pt
+  ablate.py      one axis at a time, n seeds, a report the docs quote
+  serve.py       the cockpit the film was recorded from
+tools/          prep_art.py (crops + provenance), circuit_video.py (the film),
+                check_pages.py (CI guard on docs/), build_pages.sh
+tests/          smoke.py: the forward pass, the pooling, the loop, the 3D lattices
+drawings/       the artwork, plus art.json with source ids and crop provenance
+runs/           metrics for every published table; small files only
+docs/           the published site: index.html, results, paper, film contract
+scripts/        reproduce.sh: every table in this file, in order
+```
+
+## Lattices
+
+| mesh | nodes | directed edges | geometry |
+|---|---|---|---|
+| `hex` | 203 | 2092 | 2D |
+| `hex_near` | 203 | 1104 | 2D |
+| `hex3d` | 203 | 2092 | 3D |
+| `rings` | 61 | 192 | 2D |
+| `rings8` | 41 | 128 | 2D |
+| `chart` | 25 | 64 | 2D |
+| `shells` | 203 | 1548 | 3D |
+| `shells_rewired` | 203 | 2380 | 3D |
+| `shells_sym` | 200 | 592 | 3D |
+| `rewired` | 203 | 2380 | 2D |
+| `random` | 203 | 1322 | 2D |
+| `jitter` | 203 | 1358 | 2D |
+| `grid` | 196 | 702 | 2D |
+| `none` | 196 | 0 | 2D |
+
+`hex3d`, `shells` and `shells_sym` are the 3D attempts; `docs/results.md` has
+their numbers and why they are not the model's default. `rewired`, `random`,
+`jitter` and `none` exist to be beaten, not to be used.
+
+## Reproduce
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python tests/smoke.py            # the suite CI runs
+python example.py                # one run, one drawing, numbers out
+bash scripts/reproduce.sh        # every table, about 25 min on 2 cores
+bash run.sh                      # the live cockpit on :8000
+```
+
+## Citation
+
+```bibtex
+@misc{{mandala-gnn,
+  title  = {{Mandala-GNN: masked-patch reconstruction on hand-drawn lattices}},
+  author = {{BoogerCheeseOnRye}},
+  year   = {{2026}},
+  url    = {{https://github.com/BoogerCheeseOnRye/mandala-gnn}},
+  note   = {{405k-parameter geometric GNN; ablations, controls and negative
+            results are part of the artefact}}
+}}
+```
+
+## License
+
+MIT -- see [LICENSE](LICENSE). The drawings are the author's own.

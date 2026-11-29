@@ -838,6 +838,34 @@ Steps, in order, each with a stop condition:
 5. Only then the film: orbit the shells, radial explosion, the loop as light
    closing at the core.
 
+**Attempted, 2026-11-29.** Built it: `shells` (phyllotaxis disc, core/mid/rim at
+three heights, 203 nodes), `shells_sym` (8-fold rings at the same heights) and
+`hex3d` (the honeycomb's own points plus depth, the clean control). Result,
+two seeds, honeycomb (`docs/results.md`):
+
+| mesh | wedge r |
+|---|---|
+| `hex` | 0.921 +- 0.007 |
+| `hex3d` | 0.879 +- 0.037 |
+| `shells` | 0.442 +- 0.036 |
+| `shells_rewired` | 0.347 +- 0.011 |
+| `shells_sym` | 0.125 +- 0.017 |
+
+The kill criteria fired on all three. `hex3d` says depth alone is worth nothing
+here (0.879 vs 0.921, spreads overlapping). The shell lattices lose because
+their sampling grid no longer lands on the drawing's cell centres and because
+they give up the n-fold symmetry the wedge is inferred from. The lattice still
+beats its rewired control, so the idea is not dead -- the *task* is the
+constraint.
+
+**Revised next step, and the only version worth trying:** make the 3D structure
+carry the pooling instead of decorating it. Put a radial drawing (star-mandala,
+12 spokes) on 12-spoke shells, one shell per pyramid level, and let z *be* the
+pooling axis so `pool_graph` merges radially by construction rather than by a
+cell size chosen to happen to work. That keeps target alignment (rings on the
+drawing's rings) and gives depth a job. If that does not beat `rings` on
+`star-mandala`, 3D is a rendering here and the ROADMAP says so.
+
 **Kill criteria.** If 3D shells do not beat the 2D honeycomb at matched
 parameters *and* matched node count on at least two drawings, and do not beat
 their own rewired control, this stays a rendering — published as a way of

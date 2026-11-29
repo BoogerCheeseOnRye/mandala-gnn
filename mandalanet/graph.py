@@ -110,8 +110,10 @@ def batch_graphs(graphs: list[Graph]) -> Graph:
 # pooling (used by the pyramid)
 # --------------------------------------------------------------------------- #
 def _per_graph_minmax(pos: torch.Tensor, batch: torch.Tensor, n_graphs: int):
-    big = torch.full((n_graphs, 2), float("inf"))
-    small = torch.full((n_graphs, 2), float("-inf"))
+    """Per-graph min/max over every coordinate, 2D or 3D."""
+    d = pos.shape[1]
+    big = pos.new_full((n_graphs, d), float("inf"))
+    small = pos.new_full((n_graphs, d), float("-inf"))
     mn = big.index_reduce_(0, batch, pos, "amin")
     mx = small.index_reduce_(0, batch, pos, "amax")
     return mn, mx
@@ -137,15 +139,20 @@ def pool_graph(g: Graph, cell: float, min_nodes: int = 6):
     span = (mx - mn).clamp(min=1e-6)
     rel = ((g.pos - mn[g.batch]) / span[g.batch]).clamp(0.0, 0.999999)
     grid = max(2, int(round(1.0 / cell)))
-    q = (rel * grid).floor().long()
-    key = (g.batch * (grid * grid) + q[:, 0] * grid + q[:, 1]).long()
+    dims = g.pos.shape[1]
+    q = (rel * grid).floor().long()                       # (N, dims)
+    base = grid ** dims
+    key = g.batch * base
+    for k in range(dims):
+        key = key + q[:, k] * (grid ** k)
+    key = key.long()
     uniq, assign = torch.unique(key, return_inverse=True)
     n_coarse = uniq.numel()
     if n_coarse < min_nodes:
         return None
 
     coarse_pos = segment_mean(g.pos, assign, n_coarse)
-    coarse_batch = (uniq // (grid * grid)).long()
+    coarse_batch = (uniq // base).long()
 
     src, dst = g.edge_index
     cs, cd = assign[src], assign[dst]

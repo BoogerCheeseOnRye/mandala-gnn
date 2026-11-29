@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mandalanet"
+version = "0.3.0"
+description = "Masked-patch reconstruction on hand-drawn lattices: a 405k-parameter geometric GNN with a chaos pyramid, a circuit loop and a measured ablation log"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "BoogerCheeseOnRye" }]
+keywords = ["gnn", "geometry", "pytorch", "mandala", "ablation"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "torch>=2.0",
+  "numpy",
+  "pillow",
+]
+
+[project.optional-dependencies]
+# only the film needs these; training is CPU torch and nothing else
+video = ["imageio-ffmpeg"]
+
+[project.urls]
+Homepage = "https://boogercheeseonrye.github.io/mandala-gnn/"
+Repository = "https://github.com/BoogerCheeseOnRye/mandala-gnn"
+
+[tool.setuptools]
+packages = ["mandalanet"]

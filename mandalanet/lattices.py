@@ -33,7 +33,8 @@ class Mesh:
 
 
 def _finish(pos_px: torch.Tensor, size: float, edges: torch.Tensor,
-            types: torch.Tensor, dedupe: bool = True) -> Mesh:
+            types: torch.Tensor, dedupe: bool = True,
+            pos3: torch.Tensor | None = None) -> Mesh:
     if dedupe:
         edges, inv = dedupe_edges(edges, pos_px.shape[0])
         # inv maps each *input* edge onto its unique representative; collapse it
@@ -41,7 +42,10 @@ def _finish(pos_px: torch.Tensor, size: float, edges: torch.Tensor,
         collapsed = torch.zeros(edges.shape[1], dtype=types.dtype)
         collapsed[inv] = types
         types = collapsed
-    pos = (pos_px - size / 2.0) / (size / 2.0)
+    # 2D lattices copy their geometry from the pixels they sample. A 3D mesh
+    # carries its own `pos` -- the drawing is sampled at pos_px, but the model
+    # sees the 3D graph -- which is what makes a shell lattice possible at all.
+    pos = pos3 if pos3 is not None else (pos_px - size / 2.0) / (size / 2.0)
     return Mesh(pos_px, pos, edges, types)
 
 
@@ -196,6 +200,150 @@ def random_mesh(size: float = 128.0, n: int = 180, k: int = 6,
     return _finish(pos_px, size, e, torch.zeros(e.shape[1], dtype=torch.long))
 
 
+# the three shell heights, as a fraction of the disc radius. Small enough to
+# stay a relief over one drawing, large enough that a 3D cell pool separates the
+# bands and the RBF bins see two distinct edge lengths.
+SHELL_Z = (0.0, 0.22, 0.44)
+
+
+def shells_mesh(size: float = 128.0, n_core: int = 16, n_mid: int = 64,
+                n_rim: int = 123, relief: float = 1.0, seed: int = 0,
+                rewired: bool = False) -> Mesh:
+    """Centre-out shells, after SecMesh: a small core, a middle band, a large
+    rim, on one drawing.
+
+    Positions are a phyllotaxis disc (equal-area, no ring artefacts) so the
+    sheet is sampled evenly and the node count matches the honeycomb's 203;
+    the band a node lands in gives it a height, so `pos` is genuinely 3D while
+    `pos_px` stays the point on the paper. Edges are 3D kNN plus one radial
+    strut per node into the next band, which is the "shifting series" between
+    shells. `rewired=True` keeps every position and scrambles every edge.
+    """
+    n = n_core + n_mid + n_rim
+    k = torch.arange(n, dtype=torch.float32) + 0.5
+    rad = torch.sqrt(k / n)                          # equal area, 0..1
+    ang = k * math.radians(137.50776405003785)       # phyllotaxis
+    x, y = rad * torch.cos(ang), rad * torch.sin(ang)
+
+    band = torch.zeros(n, dtype=torch.long)
+    band[n_core:n_core + n_mid] = 1
+    band[n_core + n_mid:] = 2
+    z = torch.tensor(SHELL_Z, dtype=torch.float32)[band] * relief
+    pos3 = torch.stack([x, y, z], -1)
+    pos_px = torch.stack([x, y], -1) * (0.94 * size / 2.0) + size / 2.0
+
+    if rewired:
+        g = torch.Generator().manual_seed(seed)
+        src = torch.arange(n).repeat_interleave(6)
+        dst = torch.randint(0, n, (n * 6,), generator=g)
+        keep = src != dst
+        e = make_undirected(torch.stack([src[keep], dst[keep]]))
+        e = dedupe_edges(e, n)[0]
+        return _finish(pos_px, size, e, torch.zeros(e.shape[1], dtype=torch.long),
+                       pos3=pos3)
+
+    e = knn_edges(pos3, 6)
+    typ = torch.where(band[e[0]] == band[e[1]],
+                      torch.full_like(e[0], CIRCUM), torch.full_like(e[0], RADIAL))
+
+    # one radial strut per node into the next band: the centre-out series
+    members = [(band == b).nonzero(as_tuple=True)[0] for b in range(3)]
+    extra_s, extra_d = [], []
+    for b in range(2):
+        a_ang = torch.atan2(pos3[members[b]][:, 1], pos3[members[b]][:, 0])
+        b_ang = torch.atan2(pos3[members[b + 1]][:, 1], pos3[members[b + 1]][:, 0])
+        d = (a_ang[:, None] - b_ang[None, :]).abs()
+        d = torch.minimum(d, 2 * math.pi - d)
+        extra_s.append(members[b])
+        extra_d.append(members[b + 1][d.argmin(1)])
+    if extra_s:
+        # both directions here, because `typ` has to stay aligned with the edge
+        # columns that `_finish` dedupes
+        src_cat, dst_cat = torch.cat(extra_s), torch.cat(extra_d)
+        e = torch.cat([e, torch.stack([src_cat, dst_cat]),
+                       torch.stack([dst_cat, src_cat])], 1)
+        typ = torch.cat([typ, torch.full((2 * src_cat.numel(),),
+                                         RADIAL, dtype=torch.long)])
+    return _finish(pos_px, size, e, typ, pos3=pos3)
+
+
+def shells_sym_mesh(size: float = 128.0, spokes: int = 8,
+                    rings: tuple[int, int, int] = (2, 8, 15),
+                    relief: float = 1.0) -> Mesh:
+    """The shells, built the way the drawings are: n-fold, not phyllotaxis.
+
+    The first shell lattice used a phyllotaxis disc, which has no rotational
+    symmetry -- and this task is symmetry inpainting, so it lost to the
+    honeycomb by a mile (0.442 vs 0.921 wedge r). This keeps the three heights
+    and puts every ring on the same `spokes` angles, so a held-out wedge is
+    inferable from its mirror. Same node count ballpark, same 3D pos.
+    """
+    total = sum(rings)
+    pts, band = [], []
+    ri = 0
+    for b, n_ring in enumerate(rings):
+        for _ in range(n_ring):
+            r = (ri + 1) / total
+            ri += 1
+            for k in range(spokes):
+                a = 2 * math.pi * k / spokes
+                pts.append((r * math.cos(a), r * math.sin(a)))
+                band.append(b)
+    n = len(pts)
+    pos_px = torch.tensor(pts, dtype=torch.float32) * (0.94 * size / 2.0) + size / 2.0
+    band_t = torch.tensor(band, dtype=torch.long)
+    z = torch.tensor(SHELL_Z, dtype=torch.float32)[band_t] * relief
+    pos3 = torch.cat([(pos_px - size / 2.0) / (size / 2.0), z[:, None]], -1)
+
+    idx = lambda ring_i, k: ring_i * spokes + (k % spokes)
+    src, dst, typ = [], [], []
+    for ring_i in range(total):
+        b = 0
+        acc = 0
+        for bb, n_ring in enumerate(rings):
+            if ring_i < acc + n_ring:
+                b = bb
+                break
+            acc += n_ring
+        for k in range(spokes):
+            src.append(idx(ring_i, k)); dst.append(idx(ring_i, k + 1)); typ.append(CIRCUM)
+            src.append(idx(ring_i, k)); dst.append(idx(ring_i, k + spokes // 2)); typ.append(SPOKE)
+            if ring_i + 1 < total:
+                nxt = 0
+                acc2 = 0
+                for bb, n_ring in enumerate(rings):
+                    if ring_i + 1 < acc2 + n_ring:
+                        nxt = bb
+                        break
+                    acc2 += n_ring
+                src.append(idx(ring_i, k)); dst.append(idx(ring_i + 1, k))
+                typ.append(RADIAL if b == nxt else SPOKE)
+    e = torch.tensor([src, dst], dtype=torch.long)
+    return _finish(pos_px, size, e, torch.tensor(typ, dtype=torch.long), pos3=pos3)
+
+
+def hex3d_mesh(size: float = 128.0, spacing: float = 9.0, relief: float = 1.0,
+               bands: tuple = (0.0, 0.22, 0.44)) -> Mesh:
+    """The honeycomb's own points, given depth. The clean 3D control.
+
+    Identical `pos_px`, so identical targets; identical edges, so identical
+    structure. Only `pos` gains a z, which changes the RBF lengths and the
+    endpoint radii the geometry module sees. Any difference against `hex` is
+    the 3D geometry and nothing else -- unlike the shell lattices, whose
+    sampling grid no longer lands on the drawing's cell centres.
+    """
+    base = hex_mesh(size, spacing)
+    r = base.pos.norm(dim=-1)
+    order = torch.argsort(r)
+    n = len(r)
+    band = torch.zeros(n, dtype=torch.long)
+    band[order[n // 3:n * 2 // 3]] = 1
+    band[order[n * 2 // 3:]] = 2
+    z = torch.tensor(bands, dtype=torch.float32)[band] * relief
+    return Mesh(base.pos_px, torch.cat([base.pos, z[:, None]], -1),
+                base.edge_index, base.edge_type)
+
+
 def empty_mesh(size: float = 128.0, spacing: float = 9.0) -> Mesh:
     """No edges at all: what the same network becomes without the sketch graph."""
     m = grid_mesh(size, spacing, diagonals=True)
@@ -215,6 +363,11 @@ MESHES = {
     "jitter": lambda size=128.0: random_mesh(size, jitter=0.7),
     "rewired": rewired_mesh,
     "hex_near": lambda size=128.0: hex_mesh(size, star_edges=False),
+    # 3D: three shells over one drawing, 203 nodes like the honeycomb
+    "shells": shells_mesh,
+    "shells_rewired": lambda size=128.0: shells_mesh(size, rewired=True),
+    "shells_sym": shells_sym_mesh,
+    "hex3d": hex3d_mesh,
     "none": empty_mesh,
 }
 

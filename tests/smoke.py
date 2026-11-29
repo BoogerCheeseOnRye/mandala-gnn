@@ -295,6 +295,20 @@ def main() -> None:
     assert _o["node_pred"].shape == (203, 16)
     print("ok: loop=2 keeps the parameter count and returns two passes")
 
+    # 3D lattices: pooling has to work in three dimensions, and hex3d must not
+    # move a single sampling point away from hex
+    from mandalanet.graph import Graph as _G, pool_graph as _pool
+    from mandalanet.lattices import build_mesh as _bm
+    _h, _h3 = _bm("hex"), _bm("hex3d")
+    assert _h3.pos.shape[1] == 3 and _h.pos.shape[1] == 2
+    assert torch.allclose(_h3.pos_px, _h.pos_px), "hex3d must sample hex's points"
+    _sh = _bm("shells")
+    _g = _G(torch.zeros(_sh.pos.shape[0], 1), _sh.pos, _sh.edge_index, _sh.edge_type)
+    _coarse = _pool(_g, cell=0.25)
+    assert _coarse is not None and _coarse[0].pos.shape[1] == 3, "3D pooling"
+    assert _coarse[0].num_nodes < _sh.pos.shape[0]
+    print("ok: 3D pos, 3D pooling, and hex3d keeps hex's sampling points")
+
     print("\nall smoke tests passed")
 
 
