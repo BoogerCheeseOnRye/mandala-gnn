@@ -1,0 +1,167 @@
+{
+  "base": {
+    "drawing": "drawings/diamond-mandala.png",
+    "mesh": "hex",
+    "task": "recon",
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "harmonics": 4,
+    "rbf_bins": 8,
+    "cell": 0.125,
+    "dropout": 0.1,
+    "edge_gate": true,
+    "round_patches": false,
+    "mask_ratio": 0.2,
+    "n_sectors": 8,
+    "val_sector": 0,
+    "sparsity": 0.001,
+    "lr": 0.003,
+    "weight_decay": 0.005,
+    "steps": 400,
+    "seed": 0,
+    "out": "",
+    "threads": 1
+  },
+  "table": {
+    "mesh": {
+      "chart": {
+        "val_mse": {
+          "mean": 0.030771713703870773,
+          "sd": 0.019346831190993667
+        },
+        "wedge_mse": {
+          "mean": 0.0003172352444380522,
+          "sd": 7.033864498925325e-05
+        },
+        "params": 405342,
+        "nodes": 25,
+        "wedge_corr": {
+          "mean": 0.9928252696990967,
+          "sd": 0.002020098449127151
+        },
+        "gate_mean": {
+          "mean": 0.2709530293941498,
+          "sd": 0.0021560641824232953
+        },
+        "seconds": 21.6
+      },
+      "none": {
+        "val_mse": {
+          "mean": 0.031945171765983105,
+          "sd": 0.0029795042839378394
+        },
+        "wedge_mse": {
+          "mean": 0.02786140702664852,
+          "sd": 0.00120354540607709
+        },
+        "params": 405342,
+        "nodes": 196,
+        "wedge_corr": {
+          "mean": 0.6555955410003662,
+          "sd": 0.004290717765803056
+        },
+        "gate_mean": {
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "seconds": 17.6
+      }
+    }
+  },
+  "runs": [
+    {
+      "axis": "mesh",
+      "value": "chart",
+      "seed": 0,
+      "train_mse": 0.01657099463045597,
+      "val_mse": 0.044451989233493805,
+      "wedge_mse": 0.0003669721772894263,
+      "val_corr": 0.6417707800865173,
+      "wedge_corr": 0.9913968443870544,
+      "mean_baseline_val_mse": 0.0910184383392334,
+      "mean_baseline_wedge_mse": 0.062152981758117676,
+      "gate_mean": 0.26942846179008484,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 25,
+      "edges": 64,
+      "seconds": 21.6
+    },
+    {
+      "axis": "mesh",
+      "value": "chart",
+      "seed": 1,
+      "train_mse": 0.021110037341713905,
+      "val_mse": 0.01709143817424774,
+      "wedge_mse": 0.00026749831158667803,
+      "val_corr": 0.7733516097068787,
+      "wedge_corr": 0.9942536950111389,
+      "mean_baseline_val_mse": 0.05715784803032875,
+      "mean_baseline_wedge_mse": 0.029237670823931694,
+      "gate_mean": 0.2724775969982147,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 25,
+      "edges": 64,
+      "seconds": 21.7
+    },
+    {
+      "axis": "mesh",
+      "value": "none",
+      "seed": 1,
+      "train_mse": 0.039060309529304504,
+      "val_mse": 0.03405199944972992,
+      "wedge_mse": 0.02871244214475155,
+      "val_corr": 0.6743608117103577,
+      "wedge_corr": 0.6525615453720093,
+      "mean_baseline_val_mse": 0.06118234992027283,
+      "mean_baseline_wedge_mse": 0.04900453984737396,
+      "gate_mean": 0.0,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 196,
+      "edges": 0,
+      "seconds": 17.6
+    },
+    {
+      "axis": "mesh",
+      "value": "none",
+      "seed": 0,
+      "train_mse": 0.025332098826766014,
+      "val_mse": 0.02983834408223629,
+      "wedge_mse": 0.027010371908545494,
+      "val_corr": 0.6027063131332397,
+      "wedge_corr": 0.6586295366287231,
+      "mean_baseline_val_mse": 0.04794922471046448,
+      "mean_baseline_wedge_mse": 0.05097439885139465,
+      "gate_mean": 0.0,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 196,
+      "edges": 0,
+      "seconds": 17.7
+    }
+  ]
+}

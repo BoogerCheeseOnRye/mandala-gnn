@@ -19,11 +19,12 @@ from .train import Config, run_recon
 
 AXES: dict[str, list] = {
     "mesh": ["hex", "hex_near", "rewired", "jitter", "random", "grid", "rings",
-             "chart", "none"],
+             "rings8", "chart", "none"],
     "harmonics": [0, 2, 4, 8],
     "rbf_bins": [4, 8, 16],
     "depth": [1, 2, 3, 4],
     "edge_gate": [True, False],
+    "loop": [1, 2, 3],
 }
 
 

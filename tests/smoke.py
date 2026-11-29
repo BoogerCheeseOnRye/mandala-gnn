@@ -38,7 +38,7 @@ def generate_torch(model, prompts, n_new):
 
 
 def main() -> None:
-    for kind in ("hex", "grid", "rings", "chart", "random", "jitter", "none"):
+    for kind in ("hex", "grid", "rings", "rings8", "chart", "random", "jitter", "none"):
         m = build_mesh(kind, size=64)
         check(m.pos_px.shape[1] == 2 and m.edge_index.shape[0] == 2,
               f"{kind}: {m.pos_px.shape[0]} nodes, {m.edge_index.shape[1]} edges")
@@ -60,6 +60,17 @@ def main() -> None:
     out = model(ex.graph)
     check(out["node_pred"].shape == ex.target.shape, "reconstruction head shape")
     check(out["depth_used"] >= 2, "pyramid actually coarsened the graph")
+    # the circuit video reads attention at every level; capture is eval-only
+    # (layers.py detaches it), so this check runs in eval like the render does.
+    # `alphas` must stay the finest level only: serve.py filters it by edge count.
+    model.eval()
+    with torch.no_grad():
+        ev = model(ex.graph)
+    la = ev["level_alphas"]
+    check(len(la) == 3 and all(la[i] for i in range(ev["depth_used"])),
+          f"attention captured at all {ev['depth_used']} levels")
+    check(len(ev["alphas"]) == len(la[0]), "alphas is still the finest level only")
+    model.train()
     check(0.0 < float(out["gate_mean"]) < 1.0, "edge gates in (0,1)")
     check(abs(float(out["level_weights"].sum()) - 1.0) < 1e-5, "level weights sum to 1")
     check(torch.isfinite(out["node_pred"]).all(), "no NaNs")
@@ -255,7 +266,11 @@ def main() -> None:
         from mandalanet.layers import RadialAttention
         from mandalanet.pyg_adapter import HAS_PYG, GeoConv, from_data, to_data
 
-        check(HAS_PYG, "torch_geometric importable (optional)")
+        # the module always imports; only the bindings are optional, so a
+        # missing PyG has to take the skip path rather than fail the suite
+        if not HAS_PYG:
+            raise ImportError("torch_geometric is not installed")
+        print("ok  torch_geometric importable (optional)")
         attn = RadialAttention(16, ex.patch_dim + 1, heads=2)
         ef = torch.randn(ex.graph.num_edges, attn.bias[0].in_features)
         pure, _ = attn(ex.graph.x[:, :16], ex.graph, ef)
@@ -266,6 +281,19 @@ def main() -> None:
               "Graph <-> PyG Data roundtrip")
     except ImportError as err:
         print(f"skip  torch_geometric ({err})")
+
+    # the circuit loop: same weights, run twice
+    from mandalanet.data import recon_example as _rx, with_mask as _wm
+    from mandalanet.train import Config, build as _build
+    _e = _rx("drawings/hex-tessellation.jpg", "hex", seed=0)
+    _m1 = _build(Config(loop=1), 17, 16).eval()
+    _m2 = _build(Config(loop=2), 17, 16).eval()
+    assert _m1.n_params() == _m2.n_params(), "looping must not add parameters"
+    with torch.no_grad():
+        _o = _m2(_wm(_e, _e.wedge_mask))
+    assert _o["loop_count"] == 2 and len(_o["loops"]) == 2, "two passes captured"
+    assert _o["node_pred"].shape == (203, 16)
+    print("ok: loop=2 keeps the parameter count and returns two passes")
 
     print("\nall smoke tests passed")
 

@@ -109,6 +109,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 0 20px 40px; }
 .band { padding: 34px 0 8px; border-top: 1px solid var(--line-soft); }
 .band h2 { font-size: 24px; margin: 0 0 8px; }
 .band .sub { margin: 0 0 16px; color: var(--ink-dim); font-size: 14px; }
+.band .sub-head { font-size: 20px; margin: 36px 0 6px; }
 
 .cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 14px; }
 .cols3 article {
@@ -130,7 +131,6 @@ main { max-width: 1080px; margin: 0 auto; padding: 0 20px 40px; }
   background: #04050a;
   box-shadow: 0 40px 90px -50px #000;
 }
-
 /* tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 480px; }

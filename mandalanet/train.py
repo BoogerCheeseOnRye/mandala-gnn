@@ -16,6 +16,7 @@ import torch
 
 from .data import (IMAGE, classification_set, patches_to_image, recon_example,
                    save_triptych, with_mask)
+from .lattices import MESHES
 from .model import MandalaNet, masked_corr, masked_mse, total_loss
 
 DRAWINGS = ["drawings/star-mandala.jpg",
@@ -45,6 +46,7 @@ class Config:
     lr: float = 3e-3
     weight_decay: float = 5e-3
     steps: int = 400
+    loop: int = 1
     seed: int = 0
     out: str = ""
     threads: int = 1
@@ -56,7 +58,7 @@ def build(cfg: Config, in_dim: int, out_dim: int, n_classes: int = 3) -> Mandala
                       dim=cfg.dim, depth=cfg.depth, blocks=cfg.blocks,
                       heads=cfg.heads, harmonics=cfg.harmonics,
                       rbf_bins=cfg.rbf_bins, dropout=cfg.dropout, cell=cfg.cell,
-                      use_edge_gate=cfg.edge_gate)
+                      use_edge_gate=cfg.edge_gate, loop=cfg.loop)
 
 
 def _opt(model, cfg: Config):
@@ -174,8 +176,8 @@ def run_classify(cfg: Config) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--drawing", default=Config.drawing)
-    p.add_argument("--mesh", default=Config.mesh,
-                   choices=["hex", "grid", "rings", "chart", "random", "jitter", "none"])
+    # every registered mesh, so controls like `rewired`/`hex_near` are reachable
+    p.add_argument("--mesh", default=Config.mesh, choices=sorted(MESHES))
     p.add_argument("--task", default="recon", choices=["recon", "classify"])
     p.add_argument("--dim", type=int, default=Config.dim)
     p.add_argument("--depth", type=int, default=Config.depth)
@@ -189,6 +191,8 @@ def main() -> None:
     p.add_argument("--round-patches", action="store_true")
     p.add_argument("--mask-ratio", type=float, default=Config.mask_ratio)
     p.add_argument("--steps", type=int, default=Config.steps)
+    p.add_argument("--loop", type=int, default=Config.loop,
+                   help="weight-shared passes through the pyramid (1 = original)")
     p.add_argument("--threads", type=int, default=Config.threads)
     p.add_argument("--no-save-model", action="store_true")
     p.add_argument("--lr", type=float, default=Config.lr)
@@ -201,7 +205,7 @@ def main() -> None:
                  rbf_bins=a.rbf_bins, cell=a.cell, dropout=a.dropout,
                  edge_gate=not a.no_edge_gate, round_patches=a.round_patches,
                  mask_ratio=a.mask_ratio,
-                 steps=a.steps, lr=a.lr, seed=a.seed, out=a.out,
+                 steps=a.steps, loop=a.loop, lr=a.lr, seed=a.seed, out=a.out,
                  threads=a.threads)
     res = (run_classify(cfg) if cfg.task == "classify"
            else run_recon(cfg, save_weights=not a.no_save_model))

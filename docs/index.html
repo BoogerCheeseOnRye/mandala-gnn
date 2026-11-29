@@ -60,6 +60,32 @@
   </figcaption>
 </figure>
 
+<section class="video-block">
+  <div class="video-head">
+    <h2>The 15-second promo</h2>
+    <p>1080p60, one continuous bed, every figure read from the run's metrics.</p>
+  </div>
+  <video src="img/mandala-gnn-promo.mp4" poster="img/promo-poster.jpg"
+         controls playsinline preload="metadata"
+         aria-label="The Mandala-GNN promo: the mandala draws itself, the held-out wedge opens in the cockpit, and the wedge r counts to 0.904"></video>
+</section>
+
+<section class="video-block">
+  <div class="video-head">
+    <h2>The circuit loop, exploded</h2>
+    <p>24 s, 1080p60, with the promo's own bed: one real forward pass per geometry with
+      every pyramid level on screen at once &mdash; L0, L1 and L2 as separate plates, struts
+      from each cell to the pooled cell it feeds, and attention lit on all three at the same
+      moment. It closes on the loop: the same weights fed their own output, and the error
+      inside the held-out wedge falling each pass. Rendered from the checkpoints by
+      <a href="https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/tools/circuit_video.py">tools/circuit_video.py</a>;
+      <a href="https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/docs/circuit-video.md">data contract and beat sheet</a>.</p>
+  </div>
+  <video src="img/circuit-explode.mp4" poster="img/circuit-poster.jpg"
+         controls playsinline preload="metadata"
+         aria-label="The circuit loop: the pyramid exploded into three plates, attention on every level at once, pooling struts, the gated climb, the patch head, then the same weights looping and the wedge error falling"></video>
+</section>
+
 <section class="band">
   <h2>What the demo actually does</h2>
   <div class="cols3">
@@ -142,6 +168,30 @@
     (0.990) are indistinguishable, and the no-edge control falls to 0.882 — the lattice is
     not the source of the gain. Full tables, both patch shapes, all seeds:
     <a href="https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/docs/results.md">docs/results.md</a>.
+  </p>
+
+  <h3 class="sub-head">A second drawing set</h3>
+  <p class="sub">Three drawings from the artist's archive, cropped and normalised by
+    <code>tools/prep_art.py</code>. 400 steps, 2 seeds, one 45&deg; wedge never optimised.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Drawing</th><th>Mesh</th><th>wedge r ↑</th><th>wedge MSE ↓</th></tr></thead>
+      <tbody>
+        <tr><td>hex-lattice (dense ink)</td><td>honeycomb</td><td>0.538</td><td>0.0267</td></tr>
+        <tr><td>hex-lattice, rewired edges</td><td>same 203 points</td><td>0.603</td><td>0.0240</td></tr>
+        <tr class="hl"><td>star-8 mandala</td><td>8 spokes &times; 5 rings</td><td>0.964</td><td>0.0016</td></tr>
+        <tr class="hl"><td>diamond mandala</td><td>hub, 4 arms, lens ribs</td><td>0.993</td><td>0.0003</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="caption">
+    The two clean radial drawings land near the ceiling, 20&times; and 150&times; below their
+    mean-patch floors, so the symmetry-aware path reproduces on drawings it was never tuned for.
+    The dense ink lattice is the hardest drawing here &mdash; and it again ties a rewired graph at
+    the same 203 points, so its specific wiring is not the active ingredient. Sections, seeds and
+    floors: <a href="https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/docs/results.md">docs/results.md</a>.
   </p>
 </section>
 

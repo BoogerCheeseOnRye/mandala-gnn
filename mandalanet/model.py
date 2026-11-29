@@ -18,7 +18,8 @@ class MandalaNet(nn.Module):
                  dim: int = 64, depth: int = 3, blocks: int = 2, heads: int = 4,
                  harmonics: int = 4, rbf_bins: int = 8, edge_types: int = 3,
                  dropout: float = 0.05, cell: float = 0.125,
-                 use_edge_gate: bool = True, mlp_ratio: float = 2.0):
+                 use_edge_gate: bool = True, mlp_ratio: float = 2.0,
+                 loop: int = 1):
         super().__init__()
         self.geom = EdgeGeometry(rbf_bins, harmonics, edge_types)
         self.inp = nn.Sequential(nn.Linear(in_dim, dim), nn.GELU(), nn.Linear(dim, dim))
@@ -34,10 +35,24 @@ class MandalaNet(nn.Module):
             nn.Dropout(dropout), nn.Linear(dim, n_classes)
         )
         self.dim = dim
+        # how many times the *same* pyramid weights are run over the node
+        # states. loop=1 is the original model; >1 is a weight-shared circuit
+        # that re-reads its own output, so parameter count does not grow.
+        self.loop = max(1, int(loop))
 
     def forward(self, g: Graph) -> dict:
         h = self.drop(self.inp(g.x))
+        # the circuit loop: the finest node states are fed back through the same
+        # pyramid. `loops` keeps one entry per pass, which is what the video and
+        # the per-pass wedge numbers are read from.
+        loops = []
         out = self.pyramid(g, h)
+        loops.append(out)
+        for _ in range(self.loop - 1):
+            out = self.pyramid(g, out["node"])
+            loops.append(out)
+        out["loops"] = loops
+        out["loop_count"] = self.loop
         out["node_pred"] = self.recon_head(out["node"])
         out["logits"] = self.cls_head(out["pooled"])
         live = [gt for gt in out["gates"] if gt.numel()]

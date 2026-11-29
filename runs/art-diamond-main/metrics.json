@@ -1,0 +1,81 @@
+{
+  "config": {
+    "drawing": "drawings/diamond-mandala.png",
+    "mesh": "chart",
+    "task": "recon",
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "harmonics": 4,
+    "rbf_bins": 8,
+    "cell": 0.125,
+    "dropout": 0.1,
+    "edge_gate": true,
+    "round_patches": false,
+    "mask_ratio": 0.2,
+    "n_sectors": 8,
+    "val_sector": 0,
+    "sparsity": 0.001,
+    "lr": 0.003,
+    "weight_decay": 0.005,
+    "steps": 400,
+    "seed": 0,
+    "out": "runs/art-diamond-main",
+    "threads": 2
+  },
+  "metrics": {
+    "train_mse": 0.01657371036708355,
+    "val_mse": 0.044476158916950226,
+    "wedge_mse": 0.0003682900278363377,
+    "val_corr": 0.6415627598762512,
+    "wedge_corr": 0.9913873672485352,
+    "mean_baseline_val_mse": 0.0910184383392334,
+    "mean_baseline_wedge_mse": 0.062152981758117676,
+    "gate_mean": 0.269403338432312,
+    "level_weights": [
+      0.3333,
+      0.3333,
+      0.3333
+    ],
+    "depth_used": 3,
+    "params": 405342,
+    "nodes": 25,
+    "edges": 64,
+    "seconds": 12.5
+  },
+  "history": [
+    [
+      0,
+      0.567125678062439
+    ],
+    [
+      50,
+      0.034695740789175034
+    ],
+    [
+      100,
+      0.03021019510924816
+    ],
+    [
+      150,
+      0.020391475409269333
+    ],
+    [
+      200,
+      0.05895254760980606
+    ],
+    [
+      250,
+      0.013285745866596699
+    ],
+    [
+      300,
+      0.007637384347617626
+    ],
+    [
+      350,
+      0.022993143647909164
+    ]
+  ]
+}

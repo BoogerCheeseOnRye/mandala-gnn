@@ -7,9 +7,12 @@
 
 ![The live cockpit](docs/img/cockpit.jpg)
 
-A small research prototype built from three hand drawings: a geometric GNN
-whose *topology is read off the sketches*, a residual multi-scale pyramid on
-top of it, and a real training/eval loop with ablations.
+A small research prototype built from hand drawings: a geometric GNN whose
+*topology is read off the sketches*, a residual multi-scale pyramid on top of
+it, and a real training/eval loop with ablations. Three are the original
+photographs; three more come from the artist's own archive -- a clean ink
+lattice and star mandalas at 8- and 4-fold symmetry -- cropped and normalised
+by `tools/prep_art.py`.
 
 The prompt that started it asked for a hybrid geometric GNN over a hexagonal
 sketch, radial edges for sparse message passing, symmetry-aware attention, and
@@ -31,9 +34,9 @@ code does -- with the drawings as data rather than decoration.
    +------------------->  patch prediction  ->  redrawn image
 ```
 
-* `mandalanet/lattices.py` -- the three sketches as graphs: honeycomb with
-  6-fold radial edges, concentric spoke mandala, hub-and-spoke chart, plus
-  jittered/random/grid controls and an edgeless variant.
+* `mandalanet/lattices.py` -- the sketches as graphs: honeycomb with 6-fold
+  radial edges, concentric spoke mandalas (12- and 8-fold), hub-and-spoke
+  chart, plus jittered/random/grid/rewired controls and an edgeless variant.
 * `mandalanet/layers.py` -- `RadialAttention`: attention logits get a learnable
   bias from an RBF over edge length, cos/sin harmonics of the edge angle (the
   n-fold symmetry), both endpoint radii and the edge type. Messages are scaled
@@ -44,6 +47,10 @@ code does -- with the drawings as data rather than decoration.
 * `mandalanet/model.py` -- `MandalaNet` (shared trunk, patch head, class head).
 * `mandalanet/data.py` -- the sketches as data: patch sampling (square or
   disc), masks, the held-out wedge, rotation augmentation.
+* `tools/prep_art.py` -- raw photo or page -> 128 px working drawing, with the
+  crop, the source id and a hash of the result recorded in `drawings/art.json`.
+* `tools/circuit_video.py` -- films one forward pass per geometry (attention,
+  pooling, the climb, the patches, the fill loop) straight to mp4.
 * `mandalanet/train.py`, `mandalanet/ablate.py` -- training and the sweeps.
 * `mandalanet/pyg_adapter.py` -- optional: the same layer as a
   `torch_geometric.nn.MessagePassing` module, exact parity with the pure-torch
@@ -76,6 +83,8 @@ python -m venv .venv && .venv/bin/pip install torch numpy pillow   # see require
 .venv/bin/python tests/smoke.py
 .venv/bin/python -m mandalanet.train --drawing drawings/hex-tessellation.jpg \
     --mesh hex --steps 400 --out runs/main-hex
+.venv/bin/python -m mandalanet.train --drawing drawings/star-8-mandala.png \
+    --mesh rings8 --steps 400 --out runs/art-star8-main
 .venv/bin/python -m mandalanet.train --task classify --steps 150 --out runs/classify
 .venv/bin/python -m mandalanet.ablate --axis mesh --seeds 2 --workers 3 --out runs/abl-hex
 ./tools/experiments.sh        # everything, ~45 min on this phone
@@ -131,6 +140,40 @@ Endpoints: `GET /api/state`, `POST /api/load`, `POST /api/redraw` (returns
 `gates`, `headEdge`, `heads`, `hop`, `top`, `nodeErr`, composite/prediction
 PNGs), `GET /recon.png` — the page is plain HTML/CSS/JS with no build step.
 
+## Promo
+
+[![The 15 s promo: MANDALA-GNN over the gold mandala graph](docs/img/promo-poster.jpg)](https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/docs/img/mandala-gnn-promo.mp4)
+
+15 s, 1080p60 ([mp4](https://github.com/BoogerCheeseOnRye/mandala-gnn/blob/main/docs/img/mandala-gnn-promo.mp4),
+21.8 MB). Every figure in it is read from `runs/main-hex/metrics.json`: the
+mandala draws itself, the held-out wedge opens in the cockpit, and the wedge r
+counts to 0.904. The cut's palette, type, layout, beat sheet and the rules for
+the next one are in [docs/promo-style.md](docs/promo-style.md).
+
+The explainer is [docs/img/circuit-explode.mp4](docs/img/circuit-explode.mp4)
+(24 s, 1080p60, 7 MB, the promo's bed slowed to fit): one real forward pass per
+geometry with the pyramid **exploded** -- every level on screen at once, L0 in
+front, L1 and L2 behind it, struts from each cell to the pooled cell it feeds,
+attention lit on all three simultaneously -- then the loop, the same weights fed
+their own output, with the wedge error falling pass by pass. It is rendered from
+the checkpoints by `tools/circuit_video.py`; every edge and number on screen
+comes out of that pass and the run's `metrics.json`, and the project page streams
+both cuts. [docs/circuit-video.md](docs/circuit-video.md) has the data contract,
+the beat sheet and the flags.
+
+### Looping the circuit
+
+`--loop N` runs the *same* pyramid weights N times, feeding the finest node
+states back in (`loops` in the forward output keeps each pass). Parameters do
+not change: 405,342 at every depth. On the 203-cell honeycomb, two passes beat
+one -- wedge r 0.936 +- 0.016 vs 0.896 +- 0.010 over two seeds, wedge MSE
+0.00182 vs 0.00281 -- while a third pass lands inside the seed spread (0.931 +-
+0.004) and costs in-distribution accuracy. On the 25-cell diamond, where the
+single pass is already at 0.993, looping wins nothing (0.980 / 0.990). Inside
+one trained model the effect is monotone: pass 1, 2, 3 give wedge r 0.701 /
+0.885 / 0.930, because that head was trained with three passes. Full numbers in
+[docs/results.md](docs/results.md).
+
 ## Results
 
 Held-out 45 degree sector of the hex-tessellation drawing, never trained on:
@@ -153,6 +196,30 @@ What survives scrutiny:
   same 203 node positions score within 2 points of the honeycomb. The grid's
   6-point win with square patches disappears with disc patches - it was patch
   tiling, not topology.
+
+### The second drawing set
+
+Three more drawings, same protocol (400 steps, 2 seeds, one 45 degree wedge
+never trained on). `floor` is the do-nothing predictor's error on that drawing.
+
+| drawing | mesh | nodes | wedge r | wedge MSE | floor |
+|---|---|---|---|---|---|
+| `hex-lattice` (dense ink) | honeycomb | 203 | 0.538 +- 0.064 | 0.0267 | 0.0370 |
+| `hex-lattice`, random edges | rewired | 203 | **0.603 +- 0.070** | **0.0240** | 0.0370 |
+| `hex-lattice`, no edges | - | 196 | 0.178 +- 0.053 | 0.0347 | 0.0370 |
+| `star-8-mandala` | 8 spokes x 5 rings | 41 | **0.964 +- 0.032** | **0.0016** | 0.0325 |
+| `star-8-mandala`, no edges | - | 196 | 0.516 +- 0.019 | 0.0291 | 0.0325 |
+| `diamond-mandala` | hub, 4 arms, lens ribs | 25 | **0.993 +- 0.002** | **0.0003** | 0.0478 |
+| `diamond-mandala`, no edges | - | 196 | 0.656 +- 0.004 | 0.0279 | 0.0478 |
+
+The two clean radial drawings land near the ceiling -- 20x and 150x below the
+mean-patch floor -- so the symmetry-aware path reproduces on drawings it was
+never tuned for. The dense ink lattice is the hardest drawing here (0.54
+against 0.90 on the hex-tessellation photo): edges still carry it (0.18 with
+none), and the real honeycomb ties a rewired graph at the same 203 points, so
+its specific wiring is again not the active ingredient. Reconstructions:
+`runs/art-hex-main/recon.png`, `runs/art-star8-main/`, `runs/art-diamond-main/`;
+full tables in [docs/results.md](docs/results.md).
 
 Beyond reconstruction, three transfer experiments test the lattice directly,
 and all three come out negative: the drawing is not a positional prior for a

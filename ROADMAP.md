@@ -69,6 +69,66 @@ Two consequences worth stating before the ladder:
 | per-drawing node counts, wedge masks | no | benchmark geometry, not a prior |
 | the 1.00 classification number | as a sanity check only | 3 classes, 12 test graphs; it says the encoder reads arrangement, not that it generalises |
 
+## What not to do, imported from the compression work
+
+The companion repo [QuantizationQuantizationizer](https://github.com/BoogerCheeseOnRye/QuantizationQuantizationizer)
+("the Bat") spent a long time measuring weight compression and closed most of its
+roadmap items negatively. Its failures are cheaper to read than to repeat, and
+several of them land directly on this repo's next step — more levels, more
+geometries, and a smaller model behind a live demo. Each rule below is its
+measurement, restated for this codebase.
+
+1. **Never quantise after training and report the ratio.** Imposing 95% sparsity
+   post hoc cost the Bat's MNIST classifier **79.39 accuracy points** — "a file,
+   not a model" — while training the same mask reached 51.94× at 2.90 points.
+   If the cockpit ever runs a compressed checkpoint, the constraint goes in the
+   training loop or the number is fiction.
+2. **A ratio does not transfer across architectures.** 51.94× was one 101k MLP
+   classifier; the same mask on a conv net cost 5.84 points, and transformers
+   topped out at 6.59–7.52× with only the codebook surviving. Three geometries
+   are three graphs: do not carry a compression setting from hex to `rings8` or
+   `chart` without measuring it there.
+3. **Fidelity metrics can rank backwards.** The Bat's output-drift metric ranked
+   two codecs **43.6 points the wrong way**, and cosine treats damage as benign
+   noise. Here that means: report wedge r *and* MSE *and* the mean-patch floor
+   *per drawing*, and never one "quality" number standing in for the three.
+4. **Measure the file, not the parameter count.** 48–57% of the Bat's GNN
+   archive was `torch.save` framing; a packed container took the same payload
+   from 6.09× to 11.14×. Our 405,342-parameter checkpoint is 1.6 MB on disk —
+   any size claim about this model has to be a file size.
+5. **Compression buys memory, not time.** 16× smaller weights ran **1.17×
+   slower** than fp32 BLAS; fp16 was 67× slower; float-free int inference 27×
+   slower than fp32. The 88 s training figure is real, but nothing in the demo
+   or the promo may imply a compressed loop is faster on this CPU.
+6. **Speed needs an ISA, not a format.** A stock INT8 kernel was 3.49× faster
+   than fp32 with no custom code. If we need the cockpit faster, that is the
+   lever; writing a codec is not.
+7. **Knobs that buy under 1% for a fidelity cut are not architecture.** The
+   Bat's per-layer adaptive thresholds saved 0.28–0.71% of bytes for −0.6–2.0%
+   cosine, and were left off by default. Our analogue: a mesh or layer change
+   that moves wedge r by less than the seed spread (about 0.02) ships as an
+   option, not as a claim.
+8. **A probe can be an artefact, and a null can be the result.** The Bat's NCM
+   probe's 0.818 turned out to be an artefact, and a 2.51-point migration effect
+   was retracted to a null on a paired re-run. This repo already runs the
+   controls that catch that — `rewired`, `none`, seed spread — so the rule is to
+   keep running them for every new geometry before it gets a table row.
+9. **A score's convention moves more than the effect.** The Bat's Weissman score
+   read 17.58, 38.17 or 87 for the same archive depending on convention. Freeze
+   the protocol (400 steps, 2 seeds, one 45° wedge, fixed crop) before comparing
+   drawings, or the comparison is measuring the protocol.
+10. **Train the thing you intend to ship.** A trained mask beat an imposed one;
+    the quantiser in the loop beat the quantiser applied after. Step 6 already
+    learned this from the other side (fill-from-empty needed empty canvases in
+    training, and still missed its gate). If the demo will show a fill loop, the
+    loop is what has to be trained.
+
+None of this argues against compressing the model — it argues against believing
+an unmeasured compression number, which is the same standard the rest of this
+repo is held to. For the video work the consequence is narrow and absolute:
+figures on screen come from `metrics.json`, and no cut claims a speedup that was
+not measured on this device.
+
 ## The ladder
 
 Each rung is a question with a number attached. R0, R1 and R2 are done, all
@@ -705,6 +765,84 @@ writes the same JSON.
 * No claim that the 1.00 classification result implies language ability.
 * No public "towards SOTA" page. The site reports measurements; this file
   reports intentions.
+
+## Looping the circuit (added 2026-11-29)
+
+`--loop N` feeds the finest node states back through the same pyramid weights.
+Measured (see [docs/results.md](docs/results.md)): +0.040 wedge r on the 203-cell
+honeycomb at loop 2, nothing at loop 3, nothing at all on the 25-cell diamond,
+and a small loss in in-distribution `val_mse`.
+
+What that licenses and what it does not:
+
+* **Licensed**: "at fixed parameters, re-reading the graph twice helps on a
+  203-cell mesh". One drawing, two seeds, 400 steps.
+* **Not licensed**: "loops improve results" as a general claim. The win
+  disappears where the head is already at the ceiling, so the effect tracks
+  graph size against parameter count, not depth as such.
+
+Three experiments decide whether it is a knob or a result:
+
+1. **Deep supervision** — put the recon loss on every pass, not just the last.
+   If pass 1 is trained to be good rather than only useful, the monotone
+   0.701 → 0.930 inside one model becomes a real sequence of answers.
+2. **Loop the finest level only** (two blocks, not the whole pyramid). Cheaper,
+   and it separates "more depth" from "more pooling round trips".
+3. **Stop-gradient on the fed-back state.** If the gain survives, it is the
+   extra read; if it collapses, the gain was gradient flow through depth, which
+   a deeper (non-shared) stack would also buy — and then the honest comparison
+   is `depth` vs `loop`, not `loop` vs nothing.
+
+## 3D: centre-out shells (planned)
+
+The 2D pyramid coarsens by pooling cells. SecMesh coarsens by **radius**: a host
+globe, an inner band of entangled peers at 1.62x its radius, an outer band of
+physical chassis at 2.30x, static wireframe grid cages marking every ring, each
+ring's nodes parented to a wheel on a fixed tilt, and the bands precessing
+against each other so coverage sweeps without the geometry drifting. The lattice
+is the same at every radius; what changes is scale and what lives there.
+
+That maps onto this model exactly one way:
+
+| SecMesh | here |
+|---|---|
+| host globe | the core: coarsest level (16 cells) |
+| inner band 1.62x | L1 (64 cells) |
+| outer band 2.30x | L0 (203 cells, the drawing's mesh) |
+| static grid cage per ring | each shell's own wireframe, never rotating |
+| wheel parented per band, opposing tilts | shell rotation + precession |
+| "shifting series" between bands | `pool_graph`'s `assign`, drawn radially |
+
+So the pyramid becomes **centre-out**: the finest shell is the rim, pooling
+merges inward, the gated climb walks back out, and the loop closes at the core
+and reopens at the rim. That is a better drawing of what the model does than a
+flat mesh plus a stack of plates, and it is buildable without touching the
+heads.
+
+Steps, in order, each with a stop condition:
+
+1. `mandalanet/shells.py`: build 3 shells of nodes on spheres at r_k = r0 * g^k
+   with the same 203/64/16 counts. Edges: within-shell (spokes + geodesic
+   neighbours), plus radial edges from each cell to its shell's parent. Fixed
+   degree budget, or the R2 result (random wiring at matched degree is at least
+   as good) says the geometry claim is already dead on arrival.
+2. Check `graph.py` really is 3D-safe: distances come from `pos`, `pool_graph`
+   keys off quantised `pos`. Then a **2D control**: the same node and edge
+   counts, flat, so any gain is radial structure and not node count.
+3. Targets. This is the real work: a 3D shell has no `pos_px`, so the drawing
+   has to be sampled by projecting (r, theta, phi) to the sheet. Careful here —
+   a projection that smears the drawing will produce a beautiful negative
+   result that says nothing about the model.
+4. Train on the same three drawings at the same budget and compare wedge r / MSE
+   against hex, plus a rewired control on the shells.
+5. Only then the film: orbit the shells, radial explosion, the loop as light
+   closing at the core.
+
+**Kill criteria.** If 3D shells do not beat the 2D honeycomb at matched
+parameters *and* matched node count on at least two drawings, and do not beat
+their own rewired control, this stays a rendering — published as a way of
+showing the circuit, not as an architecture result. Given R2's outcome, that is
+the likely ending, and it should be written up either way.
 
 ## What would change the plan
 

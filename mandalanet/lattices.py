@@ -1,8 +1,10 @@
 """Lattices read off the three sketches.
 
 `star-mandala`  -> concentric rings + radial spokes (Rings)
+`star-8-mandala` -> the same construction at the drawing's 8-fold order (rings8)
 `hub-chart`     -> hub and long spoke lines, lens/triangle ribs (Chart)
 `hex-tessellation` -> hexagonal cell centres, 6-fold radial edges (HexMesh)
+`hex-lattice`   -> the same honeycomb, drawn as clean ink rather than a photo
 
 Every builder returns positions in *pixel* coordinates (so a drawing can be
 sampled at them) plus a normalised copy and an edge list.
@@ -205,6 +207,9 @@ MESHES = {
     "hex": hex_mesh,
     "grid": grid_mesh,
     "rings": rings_mesh,
+    # the 8-fold star mandala: same construction as the 12-spoke drawing, at
+    # the drawing's own symmetry order (8 * 5 rings + hub = 41 nodes)
+    "rings8": lambda size=128.0: rings_mesh(size, spokes=8),
     "chart": chart_mesh,
     "random": random_mesh,
     "jitter": lambda size=128.0: random_mesh(size, jitter=0.7),

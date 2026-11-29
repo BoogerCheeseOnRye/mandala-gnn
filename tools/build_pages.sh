@@ -11,6 +11,14 @@ printf '/* Generated from web/style.css by tools/build_pages.sh — edit that fi
 
 cp runs/main-hex/recon.png docs/img/recon.png
 
+# the explainer is generated, and the page streams the staged copy: stage it
+# here so a re-render cannot leave docs/img behind
+for f in circuit-explode.mp4; do
+  if [ -f runs/$f ]; then
+    cp runs/$f docs/img/$f
+  fi
+done
+
 .venv/bin/python - <<'PY'
 import pathlib
 src = pathlib.Path("web/index.html").read_text()

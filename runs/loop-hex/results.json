@@ -1,0 +1,235 @@
+{
+  "base": {
+    "drawing": "drawings/hex-tessellation.jpg",
+    "mesh": "hex",
+    "task": "recon",
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "harmonics": 4,
+    "rbf_bins": 8,
+    "cell": 0.125,
+    "dropout": 0.1,
+    "edge_gate": true,
+    "round_patches": false,
+    "mask_ratio": 0.2,
+    "n_sectors": 8,
+    "val_sector": 0,
+    "sparsity": 0.001,
+    "lr": 0.003,
+    "weight_decay": 0.005,
+    "steps": 400,
+    "loop": 1,
+    "seed": 0,
+    "out": "",
+    "threads": 1
+  },
+  "table": {
+    "loop": {
+      "1": {
+        "val_mse": {
+          "mean": 0.0018361712573096156,
+          "sd": 4.769311035712449e-05
+        },
+        "wedge_mse": {
+          "mean": 0.0028055295115336776,
+          "sd": 0.00015452499925624013
+        },
+        "params": 405342,
+        "nodes": 203,
+        "wedge_corr": {
+          "mean": 0.8961788415908813,
+          "sd": 0.009605772537814881
+        },
+        "gate_mean": {
+          "mean": 0.28446807712316513,
+          "sd": 0.07615641551650187
+        },
+        "seconds": 25.3
+      },
+      "2": {
+        "val_mse": {
+          "mean": 0.002546692849136889,
+          "sd": 0.0006048150140292982
+        },
+        "wedge_mse": {
+          "mean": 0.0018234598683193326,
+          "sd": 0.00024646736146599347
+        },
+        "params": 405342,
+        "nodes": 203,
+        "wedge_corr": {
+          "mean": 0.9358837008476257,
+          "sd": 0.016171998654721104
+        },
+        "gate_mean": {
+          "mean": 0.2686113715171814,
+          "sd": 0.003954428061534633
+        },
+        "seconds": 45.1
+      },
+      "3": {
+        "val_mse": {
+          "mean": 0.0021620963234454393,
+          "sd": 0.0012640442436641925
+        },
+        "wedge_mse": {
+          "mean": 0.0018410103511996567,
+          "sd": 0.00011328060367547292
+        },
+        "params": 405342,
+        "nodes": 203,
+        "wedge_corr": {
+          "mean": 0.9310842752456665,
+          "sd": 0.003871862385301791
+        },
+        "gate_mean": {
+          "mean": 0.25176239013671875,
+          "sd": 0.049966016140332116
+        },
+        "seconds": 75.6
+      }
+    }
+  },
+  "runs": [
+    {
+      "axis": "loop",
+      "value": "1",
+      "seed": 0,
+      "train_mse": 0.0019814318511635065,
+      "val_mse": 0.0018024471355602145,
+      "wedge_mse": 0.002696263836696744,
+      "val_corr": 0.9874016642570496,
+      "wedge_corr": 0.9029711484909058,
+      "mean_baseline_val_mse": 0.06826037913560867,
+      "mean_baseline_wedge_mse": 0.015358678065240383,
+      "gate_mean": 0.338318794965744,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 25.3
+    },
+    {
+      "axis": "loop",
+      "value": "1",
+      "seed": 1,
+      "train_mse": 0.0015393462963402271,
+      "val_mse": 0.0018698953790590167,
+      "wedge_mse": 0.002914795186370611,
+      "val_corr": 0.9910249710083008,
+      "wedge_corr": 0.8893865346908569,
+      "mean_baseline_val_mse": 0.10973379015922546,
+      "mean_baseline_wedge_mse": 0.014291325584053993,
+      "gate_mean": 0.23061735928058624,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 25.5
+    },
+    {
+      "axis": "loop",
+      "value": "2",
+      "seed": 0,
+      "train_mse": 0.0017653782851994038,
+      "val_mse": 0.0029743616469204426,
+      "wedge_mse": 0.0016491811256855726,
+      "val_corr": 0.9814329743385315,
+      "wedge_corr": 0.9473190307617188,
+      "mean_baseline_val_mse": 0.06826037913560867,
+      "mean_baseline_wedge_mse": 0.015358678065240383,
+      "gate_mean": 0.2658151686191559,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 45.1
+    },
+    {
+      "axis": "loop",
+      "value": "2",
+      "seed": 1,
+      "train_mse": 0.0018705605762079358,
+      "val_mse": 0.0021190240513533354,
+      "wedge_mse": 0.0019977386109530926,
+      "val_corr": 0.9899596571922302,
+      "wedge_corr": 0.9244483709335327,
+      "mean_baseline_val_mse": 0.10973379015922546,
+      "mean_baseline_wedge_mse": 0.014291325584053993,
+      "gate_mean": 0.2714075744152069,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 45.2
+    },
+    {
+      "axis": "loop",
+      "value": "3",
+      "seed": 0,
+      "train_mse": 0.0015987673541530967,
+      "val_mse": 0.0012682820670306683,
+      "wedge_mse": 0.0019211118342354894,
+      "val_corr": 0.9909740686416626,
+      "wedge_corr": 0.9283464550971985,
+      "mean_baseline_val_mse": 0.06826037913560867,
+      "mean_baseline_wedge_mse": 0.015358678065240383,
+      "gate_mean": 0.2870936989784241,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 75.6
+    },
+    {
+      "axis": "loop",
+      "value": "3",
+      "seed": 1,
+      "train_mse": 0.0017411427106708288,
+      "val_mse": 0.0030559105798602104,
+      "wedge_mse": 0.001760908868163824,
+      "val_corr": 0.9858156442642212,
+      "wedge_corr": 0.9338220953941345,
+      "mean_baseline_val_mse": 0.10973379015922546,
+      "mean_baseline_wedge_mse": 0.014291325584053993,
+      "gate_mean": 0.21643108129501343,
+      "level_weights": [
+        0.3333,
+        0.3333,
+        0.3333
+      ],
+      "depth_used": 3,
+      "params": 405342,
+      "nodes": 203,
+      "edges": 2092,
+      "seconds": 75.9
+    }
+  ]
+}

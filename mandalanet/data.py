@@ -30,7 +30,8 @@ GRID = 4
 
 # (cx, cy, side): centre and side length, normalised -- side in units of image
 # width, cy in units of image height. Photos of paper, not scans, so the crop is
-# part of the sketch spec.
+# part of the sketch spec. Drawings produced by tools/prep_art.py are already
+# cropped and so have no entry here.
 CROPS = {
     "star-mandala": (0.43, 0.47, 0.70),
     "hub-chart": (0.50, 0.50, 0.94),

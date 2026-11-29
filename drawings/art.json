@@ -1,0 +1,47 @@
+{
+  "diamond-mandala": {
+    "source": "20180413_154942.jpg",
+    "drive_id": "1CBvj0QqsOW6pjf3MHbOny4FnkMzfcejj",
+    "source_url": "",
+    "crop": {
+      "cx": 0.545,
+      "cy": 0.5,
+      "side": 0.6,
+      "how": "manual"
+    },
+    "size": 128,
+    "ink_mean": 0.3175,
+    "sha256": "5d4ebb331d6c77a1",
+    "note": "4-fold concentric diamond mandala"
+  },
+  "hex-lattice": {
+    "source": "Coloringbookpage1.png",
+    "drive_id": "1D_Eb8UtfdDZjHb787mjlyPTE4cQkOBAo",
+    "source_url": "https://drive.google.com/drive/folders/1wihLwRg0p4mmp42W8Bv7IqdJs90-4CM3",
+    "crop": {
+      "cx": 0.5,
+      "cy": 0.48,
+      "side": 0.9,
+      "how": "manual"
+    },
+    "size": 128,
+    "ink_mean": 0.1827,
+    "sha256": "b3196954928968f6",
+    "note": "dense interlocking hex/star lattice, ink only"
+  },
+  "star-8-mandala": {
+    "source": "20180413_155011.jpg",
+    "drive_id": "1YAlK8uSKqtsm6jlpjhQSYYi7zY3FTNdU",
+    "source_url": "",
+    "crop": {
+      "cx": 0.7,
+      "cy": 0.4,
+      "side": 0.5,
+      "how": "manual"
+    },
+    "size": 128,
+    "ink_mean": 0.2922,
+    "sha256": "3c4f4623166dce5e",
+    "note": "freehand 8-point star mandala"
+  }
+}

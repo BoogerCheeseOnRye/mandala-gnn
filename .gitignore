@@ -15,3 +15,5 @@ runs/topology/*.png
 runs/code/*.png
 runs/code-*/*.png
 runs/**/*.npz
+.scratch/
+runs/**/*.mp4

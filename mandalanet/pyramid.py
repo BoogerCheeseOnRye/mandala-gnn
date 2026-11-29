@@ -57,6 +57,11 @@ class ChaosPyramid(nn.Module):
         assigns = []
         gates = []
         alphas = []
+        # per-level capture, additive to `alphas` (which the live demo filters
+        # down to the finest level): level_alphas[l] is every block's attention
+        # at level l, so a visualisation can follow the pass all the way up the
+        # pyramid instead of only its first level.
+        level_alphas: list[list[torch.Tensor]] = [[] for _ in range(self.depth)]
 
         # ---- descend ----
         for l in range(self.depth):
@@ -64,8 +69,10 @@ class ChaosPyramid(nn.Module):
                 hs[l], gate = blk(hs[l], gs[l], feats[l])
                 if gate is not None:
                     gates.append(gate)
-                if l == 0 and blk.attn.last_alpha is not None:
-                    alphas.append(blk.attn.last_alpha)
+                if blk.attn.last_alpha is not None:
+                    level_alphas[l].append(blk.attn.last_alpha)
+                    if l == 0:
+                        alphas.append(blk.attn.last_alpha)
             if l == self.depth - 1:
                 break
             pooled = pool_graph(gs[l], cell=min(0.5, self.cell * (2 ** l)))
@@ -84,8 +91,10 @@ class ChaosPyramid(nn.Module):
             gate = torch.sigmoid(self.fuse[l](torch.cat([up, hs[l]], dim=-1)))
             h = hs[l] + gate * up
             h, _ = self.fuse_block[l](h, gs[l], feats[l])
-            if l == 0 and self.fuse_block[l].attn.last_alpha is not None:
-                alphas.append(self.fuse_block[l].attn.last_alpha)
+            if self.fuse_block[l].attn.last_alpha is not None:
+                level_alphas[l].append(self.fuse_block[l].attn.last_alpha)
+                if l == 0:
+                    alphas.append(self.fuse_block[l].attn.last_alpha)
 
         hs[0] = h  # the refined finest level, not the pre-climb one
 
@@ -109,5 +118,6 @@ class ChaosPyramid(nn.Module):
             "level_weights": w,
             "gates": gates,
             "alphas": alphas,
+            "level_alphas": level_alphas,
             "depth_used": used,
         }

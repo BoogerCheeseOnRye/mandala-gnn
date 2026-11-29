@@ -332,6 +332,59 @@ leave a causal model almost no context.
 
 ![S: the same drawings against the AR patch-code decoder](img/draw-gen-ar.png)
 
+## A second drawing set (November 2026)
+
+Six drawings now, not three. The three added here come from the artist's own
+archive (the `Art` folder in the same Drive as the original photographs) and
+go through `tools/prep_art.py`, which records the crop, the source file id and a
+hash of the output in `drawings/art.json` -- so the 5 MB phone photos stay out
+of the repo and the crop is reproducible. They were chosen for distinct
+topology, not for a good score: clean ink instead of a photograph, 8-fold
+instead of 12-fold symmetry, and 4-fold concentric squares.
+
+| drawing | what it is | mesh read off it | nodes / edges |
+|---|---|---|---|
+| `hex-lattice` | dense interlocking hex/star lattice, coloring-book page, ink only | honeycomb | 203 / 2092 |
+| `star-8-mandala` | freehand 8-point star mandala, photo, cropped | 8 spokes x 5 rings (`rings8`) | 41 / 128 |
+| `diamond-mandala` | 4-fold concentric diamond with leaf rays, photo, cropped | hub + 4 arms + lens ribs (`chart`) | 25 / 64 |
+
+Same protocol as everything above: 400 steps, 2 seeds, one 45 degree wedge
+never optimised. `no edges` is the identical network with the graph deleted.
+
+| drawing | mesh | wedge r | wedge MSE | floor | gate mean |
+|---|---|---|---|---|---|
+| `hex-lattice` | honeycomb | 0.538 +- 0.064 | 0.0267 | 0.0370 | 0.206 |
+| `hex-lattice` | rewired, same 203 points | **0.603 +- 0.070** | **0.0240** | 0.0370 | 0.183 |
+| `hex-lattice` | no edges | 0.178 +- 0.053 | 0.0347 | 0.0370 | 0.000 |
+| `star-8-mandala` | rings8 | **0.964 +- 0.032** | **0.0016** | 0.0325 | 0.212 |
+| `star-8-mandala` | no edges | 0.516 +- 0.019 | 0.0291 | 0.0325 | 0.000 |
+| `diamond-mandala` | chart | **0.993 +- 0.002** | **0.0003** | 0.0478 | 0.271 |
+| `diamond-mandala` | no edges | 0.656 +- 0.004 | 0.0279 | 0.0478 | 0.000 |
+
+Single-seed runs with images and metrics at the same settings:
+`runs/art-hex-main/recon.png` (r 0.493), `runs/art-star8-main/recon.png`
+(r 0.922), `runs/art-diamond-main/recon.png` (r 0.991).
+
+* **The two radial drawings reproduce the headline effect on drawings the model
+  was never tuned for** -- 20x and 150x below the mean-patch floor, against
+  3.8x and 5.7x for the star-mandala and hex-tessellation photos. Part of that
+  is the drawing: cleaner ink, fewer competing lines, and 41 / 25 nodes instead
+  of 61 / 203, so each node's patch is easier to predict from its neighbours.
+* **Edges dominate on all three**: deleting them costs 0.79 r on the star, 0.34
+  on the diamond and 0.36 on the lattice. Nothing here weakens Ablation 1.
+* **The dense ink lattice is the hardest task in the repo**: 0.54 r against 0.90
+  for the hex-tessellation photograph at the same 203 nodes. This is the
+  "harder task" the caveats asked for -- high-frequency line work rather than
+  low-frequency ink level -- and it lands where Ablation 1 did: the honeycomb
+  ties a rewired graph on the same 203 points (0.603 vs 0.538, inside one seed
+  sd), so the specific wiring is still not the active ingredient. The angular
+  harmonics, the edge gate and the pyramid are: with no edges at all only 0.18
+  r remains.
+* **What this does not show.** Two seeds, one crop per drawing, photographs
+  rather than scans; the crop is a recorded choice and a different crop is a
+  different task. These rows are new drawings, not a re-measurement of the
+  original three.
+
 ## Caveats
 
 * One drawing, two seeds, 300-400 steps. Differences under ~0.02 r are noise;
@@ -345,3 +398,50 @@ leave a causal model almost no context.
 * `wedge_corr` is computed over raw patch values, so reproducing the overall
   ink level contributes. Read it next to `wedge_mse` and the mean-patch floor.
 * The classification number is a smoke test (3 classes, 12 test graphs).
+
+## Looping the circuit, 2026-11-29
+
+`--loop N` runs the same pyramid weights N times, feeding the finest node states
+back as the input (`out["loops"]` keeps one entry per pass). Parameter count is
+identical at every depth — 405,342 — so this buys depth without weight.
+
+Honeycomb, 400 steps, two seeds, `--axis loop`:
+
+| loop | wedge_corr | wedge_mse | val_mse | params | nodes |
+|---|---|---|---|---|---|
+| 1 | 0.896 +- 0.010 | 0.00281 +- 0.00015 | 0.00184 | 405342 | 203 |
+| 2 | **0.936 +- 0.016** | **0.00182 +- 0.00025** | 0.00255 | 405342 | 203 |
+| 3 | 0.931 +- 0.004 | 0.00184 +- 0.00011 | 0.00216 | 405342 | 203 |
+
+The same sweep on the 25-cell diamond (`runs/loop-diamond`):
+
+| loop | wedge_corr | wedge_mse |
+|---|---|---|
+| 1 | 0.993 +- 0.001 | 0.00032 |
+| 2 | 0.980 +- 0.012 | 0.00082 |
+| 3 | 0.990 +- 0.001 | 0.00045 |
+
+Inside one `loop=3` checkpoint (`runs/loop-hex/loop3-s0`), the wedge sharpens
+monotonically as the circuit runs: pass 1 / 2 / 3 give wedge r **0.701 / 0.885 /
+0.930** and peak wedge error 0.373 / 0.299 / 0.237. That head was trained with
+three passes, so it measures the circuit refining its own answer, not what a
+one-pass model would do.
+
+Read honestly:
+
+* The loop is worth **+0.040 r on the harder geometry** and **nothing where the
+  single pass is already at 0.99**. It is not a universal win.
+* A third pass does not beat a second: 0.931 +- 0.004 is inside the 0.936 +-
+  0.016 spread. Depth past two is saturated at this size.
+* It costs in-distribution accuracy: `val_mse` rises from 0.00184 to 0.00255 at
+  loop 2. The wedge gets better while the reconstruction of the passages the
+  model trained on gets slightly worse — the same trade the second drawing set
+  showed between `wedge_corr` and `mean_baseline_wedge_mse`.
+* Node count, not parameters, is the variable that matters: with 203 cells there
+  is enough graph to iterate over; with 25 there is not.
+
+Next, before believing any of this generalises: **deep supervision** (a loss at
+each pass, so pass 1 is not merely an input to pass 3), looping only the finest
+level, and a stop-gradient on the fed-back state to see which part of the gain
+is the extra read and which is gradient flow. Those are listed in
+[../ROADMAP.md](../ROADMAP.md).
