@@ -485,3 +485,26 @@ the symmetry that decide the task. **No film was made for the 3D geometry** --
 there is nothing here worth animating as a result. The next attempt has to keep
 target alignment and make depth do work (z as the pooled axis, on a radial
 drawing where rings *are* the lattice), which is written up in `ROADMAP.md`.
+
+### The radial drawing, where depth is least harmful
+
+The next attempt the roadmap named: keep the sampling grid on the drawing's own
+rings and let depth separate the bands. `star-mandala`, 400 steps, two seeds
+(`runs/shells-rings`):
+
+| mesh | nodes | wedge_corr | wedge_mse | val_mse |
+|---|---|---|---|---|
+| `rings` (12 spokes x 5 rings, 2D) | 61 | 0.805 +- 0.035 | 0.00430 | 0.01283 |
+| `rings3d` (same points and edges, z per ring band) | 61 | **0.815 +- 0.010** | **0.00408** | **0.01153** |
+| `shells12` (12 spokes x 25 rings, one shell per level) | 300 | 0.514 +- 0.011 | 0.00817 | 0.01346 |
+
+This is the only non-negative 3D reading in the repo: +0.010 r, 5 % lower MSE,
+and a spread a third as wide. It is also comfortably inside noise, and it is the
+opposite sign of the same control on the honeycomb (`hex3d` 0.879 vs 0.921). The
+honest summary is that depth neither helps nor reliably hurts on these graphs;
+`shells12` shows that adding nodes and shells on top of a 61-node task loses 0.29 r
+on its own.
+
+**Verdict: 3D is parked.** Two drawings, one null and one sliver of a positive,
+at 405k parameters on 60-300 node graphs. `rings3d` and `hex3d` stay in the mesh
+registry as documented controls, and no film was made for any 3D variant.

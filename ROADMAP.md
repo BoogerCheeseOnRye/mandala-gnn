@@ -858,13 +858,28 @@ they give up the n-fold symmetry the wedge is inferred from. The lattice still
 beats its rewired control, so the idea is not dead -- the *task* is the
 constraint.
 
-**Revised next step, and the only version worth trying:** make the 3D structure
-carry the pooling instead of decorating it. Put a radial drawing (star-mandala,
-12 spokes) on 12-spoke shells, one shell per pyramid level, and let z *be* the
-pooling axis so `pool_graph` merges radially by construction rather than by a
-cell size chosen to happen to work. That keeps target alignment (rings on the
-drawing's rings) and gives depth a job. If that does not beat `rings` on
-`star-mandala`, 3D is a rendering here and the ROADMAP says so.
+**The next attempt, and its result.** Keep the sampling grid on the drawing's
+own rings, let depth separate the bands, put a shell on each pyramid level:
+`rings3d` (star-mandala's points and edges plus a z per ring band) and `shells12`
+(12 spokes x 25 rings, 300 nodes). Measured, two seeds, `runs/shells-rings`:
+
+| mesh | nodes | wedge r |
+|---|---|---|
+| `rings` | 61 | 0.805 +- 0.035 |
+| `rings3d` | 61 | 0.815 +- 0.010 |
+| `shells12` | 300 | 0.514 +- 0.011 |
+
+`rings3d` is the only non-negative 3D number in the repo (+0.010 r, 5 % lower
+MSE, a third of the spread) and it is still inside noise, while the same control
+on the honeycomb goes the other way (0.879 vs 0.921). One more datum would not
+change that: at 405k parameters on 60-300 node graphs, depth is not the binding
+constraint -- sampling alignment and n-fold symmetry are.
+
+**Closed.** 3D is parked, not pending. `hex3d`, `rings3d`, `shells`,
+`shells_rewired`, `shells_sym` and `shells12` stay in the registry as documented
+controls so the next person does not rebuild them, and no film was made for any
+of them. This section is a tombstone, not a to-do.
+
 
 **Kill criteria.** If 3D shells do not beat the 2D honeycomb at matched
 parameters *and* matched node count on at least two drawings, and do not beat

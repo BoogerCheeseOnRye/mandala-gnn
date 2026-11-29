@@ -344,6 +344,23 @@ def hex3d_mesh(size: float = 128.0, spacing: float = 9.0, relief: float = 1.0,
                 base.edge_index, base.edge_type)
 
 
+def rings3d_mesh(size: float = 128.0, spokes: int = 12, n_rings: int = 5,
+                 relief: float = 1.0, bands: tuple = (0.0, 0.22, 0.44)) -> Mesh:
+    """The spoke lattice's own points, given depth. The clean radial control.
+
+    Same `pos_px` (so the same patches on the same rings), same edges, only a
+    z per ring band -- so a difference against `rings` is the 3D geometry.
+    """
+    base = rings_mesh(size, spokes, n_rings)
+    rr = base.pos.norm(dim=-1).round(decimals=4)
+    uniq = torch.unique(rr)
+    idx = torch.searchsorted(uniq, rr).clamp(0, len(uniq) - 1)
+    band = (idx * 3 // max(1, len(uniq))).clamp(0, 2)
+    z = torch.tensor(bands, dtype=torch.float32)[band] * relief
+    return Mesh(base.pos_px, torch.cat([base.pos, z[:, None]], -1),
+                base.edge_index, base.edge_type)
+
+
 def empty_mesh(size: float = 128.0, spacing: float = 9.0) -> Mesh:
     """No edges at all: what the same network becomes without the sketch graph."""
     m = grid_mesh(size, spacing, diagonals=True)
@@ -368,6 +385,9 @@ MESHES = {
     "shells_rewired": lambda size=128.0: shells_mesh(size, rewired=True),
     "shells_sym": shells_sym_mesh,
     "hex3d": hex3d_mesh,
+    "rings3d": rings3d_mesh,
+    # one shell per pyramid level, on the drawing's own 12-fold order
+    "shells12": lambda size=128.0: shells_sym_mesh(size, spokes=12),
     "none": empty_mesh,
 }
 
