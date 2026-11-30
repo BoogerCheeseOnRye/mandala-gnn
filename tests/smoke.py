@@ -208,6 +208,9 @@ def main() -> None:
     check(float(abs(_erf(grid.numpy().astype("float32")) - want).max()) < 1e-6,
           "numpy sampler: erf approximation within 1e-6")
 
+    # seeded: an untrained model has near-tied logits, so int8 rounding flips a greedy
+    # argmax on some unseeded draws and this check used to fail one run in ten.
+    torch.manual_seed(0)
     small = CodeLM(vocab=256, dim=32, depth=2, heads=2, ctx=64, pos="rope",
                    dropout=0.0).eval()
     cfg = dict(vocab=256, dim=32, depth=2, heads=2, ctx=64, pos="rope", dropout=0.0)
