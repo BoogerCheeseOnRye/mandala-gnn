@@ -320,6 +320,26 @@ def main() -> None:
     assert all(p.grad is None or torch.isfinite(p.grad).all() for p in _ms.parameters())
     print("ok: loop flags (stop-gradient, supervision) run end to end")
 
+    # the mesh transfer tool: geometry, the diffusion field and its two feature
+    # sets have to be well formed before any number from it means anything.
+    import importlib.util as _ilu
+    _spec = _ilu.spec_from_file_location("mesh_field", "tools/mesh_field.py")
+    _mf = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_mf)
+    _p2, _n2 = _mf.icosphere(2)
+    assert _p2.shape == (162, 3) and torch.allclose(_p2.norm(dim=-1), torch.ones(162), atol=1e-5)
+    _e2 = _mf.knn_edges(_p2, k=8)
+    _y, _i, _j = _mf.harmonic_field(_p2, _e2)
+    assert abs(float(_y.mean())) < 1e-4 and abs(float(_y.std()) - 1.0) < 1e-3
+    _hole = _mf.held_out_ball(_p2, (_i, _j), 0.2)
+    assert 0.1 < float(_hole.float().mean()) < 0.3
+    for _arm in ("geom", "plain"):
+        _f = _mf.edge_features(_p2, _n2, _e2, _arm)
+        assert _f.shape == (_e2.shape[1], 14), (_arm, _f.shape)
+    _fg = _mf.edge_features(_p2, _n2, _e2, "geom")
+    assert float(_fg[:, 8:12].abs().max()) > 0.1   # the frame is not all zeros
+    print("ok: mesh field tool (surface, diffusion field, mesh-native features)")
+
     print("\nall smoke tests passed")
 
 

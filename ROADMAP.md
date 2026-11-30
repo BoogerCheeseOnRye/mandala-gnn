@@ -982,7 +982,14 @@ So the transferable asset is not a lattice and not a loop: it is **geometric edg
 features plus a learned gate** in radial attention. That is the part that behaves
 like capability rather than bias.
 
-**The experiment that would test the transfer, not built.** A real mesh graph:
+**The experiment that would test the transfer: built, first run in.** `tools/mesh_field.py`
+does what this paragraph asked for -- icosphere/torus/sheet, kNN edges, a diffusion
+field solved on the mesh, a held-out patch, mesh-native edge features against
+length-only -- and its first icosphere run separates the arms (0.878 against -0.020
+interp r, matched parameters). It is not yet a result: one seed, one surface, and a
+neighbour-mean floor of 0.84 that neither arm beats. See `docs/results.md` for the
+three bugs that came before the number. The paragraph below is what it replaced, kept
+so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from
 kNN, and edge features taken from the mesh itself -- length, dihedral angle,
 normal agreement -- instead of the drawing's RBF-plus-harmonics. Target: a smooth

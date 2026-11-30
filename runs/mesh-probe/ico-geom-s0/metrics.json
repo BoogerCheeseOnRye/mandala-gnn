@@ -1,0 +1,40 @@
+{
+  "config": {
+    "shape": "ico",
+    "arm": "geom",
+    "steps": 1200,
+    "seeds": 1,
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "dropout": 0.1,
+    "level": 2,
+    "k": 8,
+    "alpha": 8.0,
+    "hole": 0.2,
+    "mask_ratio": 0.3,
+    "lr": 0.01,
+    "threads": 2,
+    "out": "runs/mesh-probe",
+    "seed": 0
+  },
+  "metrics": {
+    "hole_corr": 0.7372241616249084,
+    "hole_mse": 0.23876576125621796,
+    "interp_corr": 0.6446908116340637,
+    "interp_mse": 1.5644855499267578,
+    "gate_mean": 0.3382234275341034,
+    "params": 220529,
+    "nodes": 162,
+    "edges": 1454,
+    "hole_nodes": 33
+  },
+  "history": [
+    1.753092646598816,
+    0.6759815216064453,
+    1.57593834400177,
+    1.6049201488494873,
+    1.4298062324523926
+  ]
+}

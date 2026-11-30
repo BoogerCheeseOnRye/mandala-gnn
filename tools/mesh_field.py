@@ -1,0 +1,360 @@
+"""Does the geometry-aware message passing transfer off the drawings?
+
+A real surface (icosphere / torus / perturbed sheet), kNN edges, and a scalar
+field that is a solver intermediate rather than a decoration: the steady state of
+a diffusion equation with two pinned vertices, i.e. the harmonic function a mesh
+optimiser would have to relax. One region is held out and has to be filled in
+from the rest.
+
+Two arms, identical parameter count and depth:
+
+  geom   mesh-native edge features -- RBF length, tangent-plane azimuth
+         harmonics, normal agreement and signed dihedral -- with the learned
+         edge gate. This is the candidate.
+  plain  RBF length only, the other six channels zeroed, no gate. A generic GNN
+         with the same edges and the same number of weights.
+
+If `geom` wins by the margin the drawings show, the architecture has something to
+say about meshes. If it ties, the drawings results were about the drawings.
+
+    python tools/mesh_field.py --shape ico --steps 800 --seeds 2
+    python tools/mesh_field.py --shape torus --arm geom --steps 200 --seeds 1
+
+Note what is *not* reused: `EdgeGeometry` in `mandalanet.graph` is 2D (`atan2` on
+the first two coordinates, radii from the sketch centre), so a mesh needs its own
+edge features. That is the point of the exercise.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import statistics as st
+import sys
+
+import torch
+import torch.nn as nn
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from mandalanet.graph import Graph, knn_edges
+from mandalanet.layers import RadialBlock
+from mandalanet.model import masked_corr, masked_mse
+
+
+# --------------------------------------------------------------------------- #
+# surfaces: vertices, faces, unit normals
+# --------------------------------------------------------------------------- #
+def icosphere(level: int = 3) -> tuple[torch.Tensor, torch.Tensor]:
+    t = (1.0 + 5.0 ** 0.5) / 2.0
+    v = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0),
+         (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+         (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+         (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+         (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+         (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    verts = [torch.tensor(p, dtype=torch.float64) for p in v]
+    faces = list(f)
+    for _ in range(level):
+        cache: dict[tuple[int, int], int] = {}
+
+        def mid(a: int, b: int) -> int:
+            key = (min(a, b), max(a, b))
+            if key not in cache:
+                m = (verts[a] + verts[b]) / 2.0
+                verts.append(m / m.norm())
+                cache[key] = len(verts) - 1
+            return cache[key]
+
+        new = []
+        for a, b, c in faces:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            new += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = new
+    pos = torch.stack(verts)
+    # every vertex must be on the unit sphere, the original twelve included:
+    # they start at norm 1.9 and would otherwise leave spikes in the surface
+    pos = pos / pos.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+    return pos.float(), pos.float()
+
+
+def torus(nu: int = 30, nv: int = 14, big: float = 1.0, small: float = 0.4):
+    u = torch.linspace(0, 2 * math.pi, nu + 1)[:-1]
+    v = torch.linspace(0, 2 * math.pi, nv + 1)[:-1]
+    uu, vv = torch.meshgrid(u, v, indexing="ij")
+    x = (big + small * torch.cos(vv)) * torch.cos(uu)
+    y = (big + small * torch.cos(vv)) * torch.sin(uu)
+    z = small * torch.sin(vv)
+    pos = torch.stack([x, y, z], -1).reshape(-1, 3)
+    nrm = torch.stack([torch.cos(vv) * torch.cos(uu),
+                       torch.cos(vv) * torch.sin(uu),
+                       torch.sin(vv)], -1).reshape(-1, 3)
+    return pos, nrm / nrm.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+
+
+def sheet(n: int = 18, amp: float = 0.22):
+    g = torch.linspace(-1, 1, n)
+    xx, yy = torch.meshgrid(g, g, indexing="ij")
+    z = amp * torch.sin(math.pi * xx) * torch.cos(math.pi * yy)
+    pos = torch.stack([xx, yy, z], -1).reshape(-1, 3)
+    # normals by finite differences of the analytic surface
+    dzdx = amp * math.pi * torch.cos(math.pi * xx) * torch.cos(math.pi * yy)
+    dzdy = -amp * math.pi * torch.sin(math.pi * xx) * torch.sin(math.pi * yy)
+    nrm = torch.stack([-dzdx, -dzdy, torch.ones_like(dzdx)], -1).reshape(-1, 3)
+    return pos, nrm / nrm.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+
+
+SHAPES = {"ico": icosphere, "torus": torus, "sheet": sheet}
+
+
+def build_shape(name: str, level: int):
+    """Resolution is set by `level` so the receptive field can cover the surface:
+    a hole the model cannot see across would measure depth, not edge features."""
+    if name == "ico":
+        return icosphere(level)
+    if name == "torus":
+        return torus(nu=max(8, 6 * level), nv=max(6, 3 * level))
+    return sheet(n=max(8, 4 * level))
+
+
+# --------------------------------------------------------------------------- #
+# the field: steady state of a diffusion equation with pinned vertices
+# --------------------------------------------------------------------------- #
+def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8.0):
+    """Solve (I + alpha L) y = b, b = +1 / -1 at two pinned vertices.
+
+    This is what a relaxation solver converges to, so predicting it is a stand-in
+    for predicting a solver intermediate. Uses the length-weighted graph
+    Laplacian (not cotangent: this is not a FEM claim, it is a diffusion field).
+    """
+    n = pos.shape[0]
+    src, dst = edge_index
+    w = 1.0 / (pos[dst] - pos[src]).norm(dim=-1).clamp(min=1e-6)
+    a = torch.zeros((n, n), dtype=torch.float64)
+    a.index_put_((src, dst), w.double(), accumulate=True)
+    deg = a.sum(1)
+    lap = torch.diag(deg) - a
+    # pin the two vertices farthest apart in Euclidean distance
+    dist = torch.cdist(pos.double(), pos.double())
+    i, j = divmod(int(dist.argmax()), n)
+    b = torch.zeros(n, dtype=torch.float64)
+    b[i], b[j] = 1.0, -1.0
+    y = torch.linalg.solve(torch.eye(n, dtype=torch.float64) + alpha * lap, b)
+    y = (y - y.mean()) / y.std().clamp(min=1e-9)
+    return y.float(), i, j
+
+
+def held_out_ball(pos: torch.Tensor, pins: tuple[int, int], frac: float = 0.2):
+    """A contiguous patch of vertices, the mesh version of the held-out wedge."""
+    n = pos.shape[0]
+    d = torch.cdist(pos, pos)
+    # centre away from both pins, so the patch is not trivially interpolated
+    centre = int((d[:, list(pins)].min(dim=1).values).argmax())
+    order = d[centre].argsort()
+    radius = d[centre][order[int(frac * n)]]
+    return d[centre] <= radius
+
+
+# --------------------------------------------------------------------------- #
+# mesh-native edge features
+# --------------------------------------------------------------------------- #
+def edge_features(pos: torch.Tensor, nrm: torch.Tensor, edge_index: torch.Tensor,
+                  arm: str, bins: int = 8, harmonics: int = 2) -> torch.Tensor:
+    src, dst = edge_index
+    d = pos[dst] - pos[src]
+    r = d.norm(dim=-1, keepdim=True)
+    med = r.median().clamp(min=1e-6)
+    centres = torch.logspace(-1.2, 0.9, bins)
+    rbf = torch.exp(-((r / med - centres) ** 2) / (0.55 ** 2))
+    extra = 2 * harmonics + 2
+    if arm == "plain":
+        return torch.cat([rbf, torch.zeros((r.shape[0], extra))], -1)
+
+    dhat = d / r.clamp(min=1e-9)
+    ni, nj = nrm[src], nrm[dst]
+    # tangent frame at the source vertex, built from its normal alone, so a
+    # global rotation of the mesh does not change the features
+    ref = torch.where(ni[:, 2:3].abs() < 0.9,
+                      torch.tensor([0.0, 0.0, 1.0]), torch.tensor([1.0, 0.0, 0.0]))
+    t1 = torch.cross(ni, ref.expand_as(ni), dim=-1)
+    t1 = t1 / t1.norm(dim=-1, keepdim=True).clamp(min=1e-9)
+    t2 = torch.cross(ni, t1, dim=-1)
+    phi = torch.atan2((dhat * t2).sum(-1), (dhat * t1).sum(-1))
+    k = torch.arange(1, harmonics + 1, dtype=phi.dtype)
+    ang = torch.cat([torch.cos(k * phi[:, None]), torch.sin(k * phi[:, None])], -1)
+    agree = (ni * nj).sum(-1, keepdim=True)                    # cos of the fold
+    fold = (torch.cross(ni, nj, dim=-1) * dhat).sum(-1, keepdim=True)
+    return torch.cat([rbf, ang, agree, fold], -1)
+
+
+class MeshNet(nn.Module):
+    def __init__(self, in_dim: int, edge_dim: int, dim: int = 64, depth: int = 3,
+                 blocks: int = 2, heads: int = 4, dropout: float = 0.1,
+                 gate: bool = True):
+        super().__init__()
+        self.inp = nn.Sequential(nn.Linear(in_dim, dim), nn.GELU(), nn.Linear(dim, dim))
+        self.drop = nn.Dropout(dropout)
+        self.blocks = nn.ModuleList(
+            [RadialBlock(dim, edge_dim, heads, dropout, 2.0, gate)
+             for _ in range(depth * blocks)]
+        )
+        self.head = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, dim), nn.GELU(),
+                                  nn.Linear(dim, 1))
+
+    def forward(self, g: Graph, edge_feat: torch.Tensor):
+        h = self.drop(self.inp(g.x))
+        gates = []
+        for blk in self.blocks:
+            h, gate = blk(h, g, edge_feat)
+            if gate is not None:
+                gates.append(gate.mean(0))
+        gate_mean = torch.stack(gates).mean() if gates else h.new_zeros(())
+        return {"node_pred": self.head(h), "gate_mean": gate_mean}
+
+    def n_params(self) -> int:
+        return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+
+# --------------------------------------------------------------------------- #
+# one run
+# --------------------------------------------------------------------------- #
+def run(shape: str, arm: str, args) -> dict:
+    torch.manual_seed(args.seed)
+    torch.set_num_threads(args.threads)
+    pos, nrm = build_shape(shape, args.level)
+    edge_index = knn_edges(pos, k=args.k)
+    y, i, j = harmonic_field(pos, edge_index, alpha=args.alpha)
+    hole = held_out_ball(pos, (i, j), args.hole)
+    feats = "plain" if arm.startswith("plain") else "geom"
+    gate = not arm.endswith("nogate")
+    feat = edge_features(pos, nrm, edge_index, feats)
+    g = Graph(x=torch.zeros(pos.shape[0], 2), pos=pos, edge_index=edge_index)
+    model = MeshNet(2, feat.shape[1], args.dim, args.depth, args.blocks,
+                    args.heads, args.dropout, gate=gate)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=5e-3)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps,
+                                                       eta_min=args.lr * 0.1)
+    n = pos.shape[0]
+    gen = torch.Generator().manual_seed(args.seed)
+    history = []
+    for step in range(args.steps):
+        # random gaps inside the observed region; the hole is never supervised
+        keep = torch.rand(n, generator=gen) > args.mask_ratio
+        # supervise the gaps, never the values the model was handed: the loss
+        # and the input must not be the same set, or the run learns to copy
+        gap = ~keep & ~hole
+        given = keep & ~hole
+        x = torch.stack([torch.where(given, y, torch.zeros_like(y)),
+                         given.float()], -1)
+        out = model(g.with_x(x), feat)
+        loss = masked_mse(out["node_pred"], y[:, None].expand(-1, 1), gap[:, None])
+        loss = loss + 1e-4 * out["gate_mean"]
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        sched.step()
+        if step % max(1, args.steps // 5) == 0:
+            history.append(float(loss.detach()))
+
+    with torch.no_grad():
+        train_mask = ~hole
+        x = torch.stack([torch.where(train_mask, y, torch.zeros_like(y)),
+                         train_mask.float()], -1)
+        out = model(g.with_x(x), feat)
+        pred = out["node_pred"][:, 0]
+        hole_corr = float(masked_corr(pred[:, None], y[:, None], hole[:, None]))
+        hole_mse = float(masked_mse(pred[:, None], y[:, None], hole[:, None]))
+        # same model, random gaps everywhere: interpolation rather than filling
+        rnd = torch.rand(n, generator=torch.Generator().manual_seed(99)) < 0.2
+        x2 = torch.stack([torch.where(~rnd, y, torch.zeros_like(y)), (~rnd).float()], -1)
+        out2 = model(g.with_x(x2), feat)
+        interp_corr = float(masked_corr(out2["node_pred"], y[:, None], rnd[:, None]))
+        interp_mse = float(masked_mse(out2["node_pred"], y[:, None], rnd[:, None]))
+        gate_mean = float(out["gate_mean"])
+
+    # the floor every arm has to beat: fill a node with the mean of its observed
+    # neighbours. On a smooth field this is strong, which is exactly what makes a
+    # field a bad benchmark if the arms cannot clear it.
+    def neighbour_mean(given: torch.Tensor) -> torch.Tensor:
+        src, dst = edge_index
+        tot = torch.zeros(n).index_add_(0, dst, y[src] * given[src].float())
+        cnt = torch.zeros(n).index_add_(0, dst, given[src].float())
+        return torch.where(cnt > 0, tot / cnt.clamp(min=1), torch.zeros(n))
+
+    floor_hole = float(masked_corr(neighbour_mean(~hole)[:, None], y[:, None], hole[:, None]))
+    floor_int = float(masked_corr(neighbour_mean(~rnd)[:, None], y[:, None], rnd[:, None]))
+
+    return {
+        "config": {"shape": shape, "arm": arm, **{k: v for k, v in vars(args).items()
+                                                  if k != "func"}},
+        "metrics": {"hole_corr": hole_corr, "hole_mse": hole_mse,
+                    "interp_corr": interp_corr, "interp_mse": interp_mse,
+                    "floor_hole_corr": floor_hole, "floor_interp_corr": floor_int,
+                    "gate_mean": gate_mean, "params": model.n_params(),
+                    "nodes": int(n), "edges": int(edge_index.shape[1]),
+                    "hole_nodes": int(hole.sum())},
+        "history": history,
+    }
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--shape", default="ico", choices=sorted(SHAPES))
+    p.add_argument("--arm", default="both",
+                   choices=["geom", "plain", "geom_nogate", "plain_nogate",
+                            "both", "all"])
+    p.add_argument("--steps", type=int, default=800)
+    p.add_argument("--seeds", type=int, default=2)
+    p.add_argument("--dim", type=int, default=64)
+    p.add_argument("--depth", type=int, default=3)
+    p.add_argument("--blocks", type=int, default=2)
+    p.add_argument("--heads", type=int, default=4)
+    p.add_argument("--dropout", type=float, default=0.1)
+    p.add_argument("--level", type=int, default=2,
+                   help="resolution: icosphere subdivision level")
+    p.add_argument("--k", type=int, default=8)
+    # alpha 8 leaves spikes at the pins (|y| up to 4.4) and the head collapses
+    # to the mean; 40 is smooth enough to train and still a real solve
+    p.add_argument("--alpha", type=float, default=40.0)
+    p.add_argument("--hole", type=float, default=0.2)
+    p.add_argument("--mask-ratio", type=float, default=0.2)
+    p.add_argument("--lr", type=float, default=3e-3)
+    p.add_argument("--threads", type=int, default=2)
+    p.add_argument("--out", default="runs/mesh-field")
+    a = p.parse_args()
+
+    if a.arm == "both":
+        arms = ["geom", "plain"]
+    elif a.arm == "all":
+        arms = ["geom", "plain", "geom_nogate", "plain_nogate"]
+    else:
+        arms = [a.arm]
+    rows = {}
+    for seed in range(a.seeds):
+        for arm in arms:
+            a.seed = seed
+            res = run(a.shape, arm, a)
+            d = os.path.join(a.out, f"{a.shape}-{arm}-s{seed}")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "metrics.json"), "w") as fh:
+                json.dump(res, fh, indent=2)
+            rows.setdefault((a.shape, arm), []).append(res["metrics"])
+            m = res["metrics"]
+            print(f"{a.shape:6} {arm:6} s{seed}  hole r {m['hole_corr']:+.3f}  "
+                  f"hole mse {m['hole_mse']:.4f}  interp r {m['interp_corr']:+.3f}  "
+                  f"params {m['params']}", flush=True)
+
+    print()
+    print(f"{'shape':6} {'arm':6} {'hole_corr':>16} {'hole_mse':>9} {'interp_r':>10} {'params':>8}")
+    for (shape, arm), ms in rows.items():
+        r = [x["hole_corr"] for x in ms]
+        print(f"{shape:6} {arm:6} {st.mean(r):+.3f} +- {st.pstdev(r):.3f}  "
+              f"{st.mean(x['hole_mse'] for x in ms):9.4f} "
+              f"{st.mean(x['interp_corr'] for x in ms):10.3f} {ms[0]['params']:8}")
+
+
+if __name__ == "__main__":
+    main()

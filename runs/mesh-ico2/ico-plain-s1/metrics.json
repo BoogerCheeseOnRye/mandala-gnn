@@ -1,0 +1,40 @@
+{
+  "config": {
+    "shape": "ico",
+    "arm": "both",
+    "steps": 400,
+    "seeds": 2,
+    "dim": 32,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "dropout": 0.1,
+    "level": 2,
+    "k": 8,
+    "alpha": 8.0,
+    "hole": 0.2,
+    "mask_ratio": 0.2,
+    "lr": 0.003,
+    "threads": 2,
+    "out": "runs/mesh-ico2",
+    "seed": 1
+  },
+  "metrics": {
+    "hole_corr": 0.03703320026397705,
+    "hole_mse": 0.1038939356803894,
+    "interp_corr": -0.25690075755119324,
+    "interp_mse": 2.466945171356201,
+    "gate_mean": 0.0,
+    "params": 57241,
+    "nodes": 162,
+    "edges": 1454,
+    "hole_nodes": 33
+  },
+  "history": [
+    0.40315452218055725,
+    0.5173365473747253,
+    0.5627621412277222,
+    0.4023558497428894,
+    0.7035507559776306
+  ]
+}

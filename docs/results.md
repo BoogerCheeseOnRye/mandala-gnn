@@ -691,3 +691,47 @@ good at: geometric message passing on a graph whose edges carry honest geometry.
 A real mesh has exactly that -- edge length, dihedral angle, curvature -- and none
 of the sketch's convenient 2D sampling. The next section is the experiment that
 would test whether the bias transfers, and it is not built yet.
+
+## Mesh transfer, first working run, 2026-11-30
+
+`tools/mesh_field.py`. A unit icosphere at subdivision level 2 (162 vertices, kNN
+with k=8), and a target that is a solver intermediate rather than a decoration: the
+steady state of `(I + 40 L) y = b` with two antipodal pinned vertices, i.e. the
+harmonic function a relaxation solver would converge to. A contiguous 20 % hole
+plus 30 % random gaps; both arms are six `RadialBlock`s, dim 64, identical
+parameter count (220,529).
+
+| arm | hole r | interp r | floor (hole / interp) |
+|---|---|---|---|
+| `geom`: RBF length + tangent-plane azimuth harmonics + normal agreement + signed dihedral, with the gate | **0.664** | **0.878** | 0.954 / 0.998 |
+| `plain`: RBF length only, six zero channels, with the gate | 0.086 | -0.020 | 0.954 / 0.998 |
+
+First signal in the right direction: on a real surface, with the gate in *both*
+arms and the parameter count matched, the mesh-native edge features separate
+clearly (0.878 against -0.020 on interpolation). That is the same ordering as the
+drawings' harmonics ablation, which cost 7x validation error.
+
+**What this does not yet say.** One seed, one surface, 800 steps, and neither arm
+comes close to the neighbour-mean floor -- **0.954 on the hole and 0.998 on random
+gaps**. A single hop of averaging nearly solves this field, so the benchmark has no
+headroom at all: the arms are being compared in the region where a local average
+wins outright. The field has to be made non-local (anisotropic diffusion keyed to
+the fold, or a creased surface where surface distance and 3D distance disagree)
+before a comparison here can mean anything about transfer. The `plain` arm is also a
+weak control by construction -- on a uniform sphere every edge is nearly the same
+length, so its RBF is close to constant and it is really "no relative geometry"
+rather than "generic GNN". Torus and sheet, two seeds, and a control that keeps
+useful non-geometric edge statistics are the next step, and none of them are done.
+
+**The debugging trail, because it changes what the numbers mean.** Three versions
+of this tool produced numbers before these:
+
+1. the loss was computed on the *observed* nodes, so the model learned to copy its
+   input and scored ~0 on everything the task asked for;
+2. the icosphere's twelve original vertices were never normalised (norm 1.9), so
+   the "sphere" had spikes and the geometry features encoded them;
+3. at `alpha=8` the field has spikes at the pins (|y| up to 4.4) and at `lr=1e-2`
+   the head collapsed to a constant -- loss flat, predictions of std 0.002.
+
+Each was caught by the neighbour-mean floor, the smoke test, or a loss curve, not
+by the headline correlation. That is the argument for both of them existing.
