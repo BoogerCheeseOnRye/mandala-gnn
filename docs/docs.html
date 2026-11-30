@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documents — Mandala-GNN</title>
+<meta name="description" content="Every document in the mandala-gnn repository: the paper, the full results record, the list of dead ends, the mesh notes and the build notes.">
+<style>
+  :root { --ink: #111; --dim: #555; --rule: #ddd; --link: #0b3d91; }
+  html { background: #ececec; }
+  body {
+    margin: 0 auto; max-width: 760px; padding: 56px 56px 96px; background: #fff;
+    color: var(--ink);
+    font-family: "Latin Modern Roman", "CMU Serif", "DejaVu Serif", Georgia, serif;
+    font-size: 16.5px; line-height: 1.58;
+    box-shadow: 0 1px 24px rgba(0,0,0,.12);
+  }
+  a { color: var(--link); }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  .sub { color: var(--dim); font-size: .9rem; margin: 0 0 28px; }
+  h2 { font-size: .95rem; margin: 30px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  td { padding: 9px 0; vertical-align: top; border-bottom: 1px solid #f0f0f0; }
+  td:first-child { width: 40%; padding-right: 16px; }
+  td .t { font-weight: 700; }
+  td .d { color: var(--dim); font-size: .88rem; }
+  .top { display: flex; gap: 14px; font-family: system-ui, -apple-system, sans-serif;
+         font-size: 12.5px; margin-bottom: 34px; }
+  .top a { color: #555; text-decoration: none; }
+  .top a:hover { color: #000; text-decoration: underline; }
+  @media (max-width: 640px) { body { padding: 32px 20px 64px; } td:first-child { width: 50%; } }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a href="index.html">&larr; project</a>
+  <a href="arxiv.html">paper</a>
+  <a href="https://github.com/BoogerCheeseOnRye/mandala-gnn">source</a>
+</div>
+
+<h1>Documents</h1>
+<p class="sub">Everything in this repository, one click away. Every number in every document
+traces to a file under <code>runs/</code>.</p>
+
+<h2>The paper</h2>
+<table>
+  <tr>
+    <td><span class="t"><a href="arxiv.html">What a graph is worth, and when</a></span>
+        <div class="d">arXiv-style page · preprint, 30 Nov 2026 · cs.LG</div></td>
+    <td>The controlled result: the graph's worth scales with the hole (0.449 at 1/8, 0.831 at
+        1/2), its shape is worth nothing, locality is a cheap prior. Three figures, two tables,
+        limitations that name the missing baselines.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="paper.html">The paper, cockpit edition</a></span>
+        <div class="d">dark page, live demo alongside</div></td>
+    <td>The same work laid out beside the running browser demo, with the checkpoint's own
+        numbers (0.904 on the shipped 400-step weights) kept distinct from the converged ones.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="https://github.com/BoogerCheeseOnRye/mandala-gnn/tree/main/paper">LaTeX source and PDF</a></span>
+        <div class="d">paper/main.tex · paper/main.pdf · paper/figures.py</div></td>
+    <td>Builds with Tectonic; the figures are generated from <code>runs/</code> and the script
+        fails if a run is missing.</td>
+  </tr>
+</table>
+
+<h2>The record</h2>
+<table>
+  <tr>
+    <td><span class="t"><a href="results.md">docs/results.md</a></span>
+        <div class="d">every measurement, in the order it was made</div></td>
+    <td>The long form: loop probes, the 1600-step checks, the sector ladder, the mixing
+        ablations, transfer, the mesh work, and each correction written where the claim lives.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="negatives.md">docs/negatives.md</a></span>
+        <div class="d">eight dead ends, six measurement errors</div></td>
+    <td>What did not work with the numbers that killed it: the chaos loop, the lattice's shape,
+        per-vertex frames, augmentation on a non-rotating target, the solver surrogate, and the
+        errors found by re-running.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="mesh-surrogate.md">docs/mesh-surrogate.md</a></span>
+        <div class="d">the mesh experiment and its limits</div></td>
+    <td>A pose-robust recipe on three surfaces, and why a learned solver surrogate loses by two
+        orders of magnitude at equal wall clock.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="energy.html">energy.html</a></span>
+        <div class="d">the energy head, measured</div></td>
+    <td>A separate head on the same trunk, and what it did and did not buy.</td>
+  </tr>
+</table>
+
+<h2>Build and presentation notes</h2>
+<table>
+  <tr>
+    <td><span class="t"><a href="design-notes.md">design-notes.md</a></span></td>
+    <td>Prompt-to-code map: where each requirement lives, and the decisions needed to make it
+        run rather than sound good.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="cockpit.md">cockpit.md</a></span></td>
+    <td>How the live browser demo is built and what Pages cannot run.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="circuit-video.md">circuit-video.md</a></span></td>
+    <td>Data contract and beat sheet for the 60 fps exploded-circuit film.</td>
+  </tr>
+  <tr>
+    <td><span class="t"><a href="promo-style.md">promo-style.md</a></span></td>
+    <td>The spec for the promo cuts, with every number checked against the page it advertises.</td>
+  </tr>
+</table>
+
+</body>
+</html>
