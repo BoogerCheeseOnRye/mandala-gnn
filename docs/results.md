@@ -1376,8 +1376,32 @@ edge-less model is robust (+0.145), and no amount of the compute available on th
 closes the remaining gap to its in-distribution 0.99.** Closing that gap is a
 pretraining-and-scale question, which is a different project with a different budget.
 
-One more persistent observation, now across four regimes (1500/3000/9000 serial, breadth,
-capacity): **chart > rings > hex**, always. 0.716 > 0.537 > 0.449 at dim 64; 0.695 > 0.530 >
-0.426 at dim 128. It is a property of the layouts and it is unexplained; the next run here
-should measure node counts and how much of each sector is ink, because a sector that is
-mostly blank inflates correlation.
+### The layout ordering is a sample-size artefact, not a finding
+
+One observation held across all four regimes run so far -- chart > rings > hex, every time
+(0.716 / 0.537 / 0.449 at dim 64, 0.695 / 0.530 / 0.426 at dim 128). It looked like a
+property of the layouts. `tools/sector_diag.py` measures what the layouts actually contain,
+on the same frozen eval seeds, with no model involved:
+
+| layout | nodes | nodes in the held-out sector | ink in sector | ink outside | blank nodes | floor MSE |
+|---|---|---|---|---|---|---|
+| hex | 203 | **50.7** | 0.609 | 0.613 | 0% | 0.0186 |
+| rings | 61 | **14.7** | 0.759 | 0.755 | 0% | 0.0188 |
+| chart | 25 | **6.7** | 0.533 | 0.549 | 0% | 0.0552 |
+
+The blankness hypothesis is dead -- every layout's sector is 0% blank, and if anything the
+pattern runs the other way (chart has the *least* ink and the *highest* floor, so its sector
+is the least predictable by the mean, yet it scores best).
+
+What explains the ordering exactly is the **number of nodes being scored**: 6.7, 14.7, 50.7
+against 0.716, 0.537, 0.449. It is perfectly monotone, and it is the wrong comparison to
+make. A correlation over ~107 values (7 nodes x 16 patch channels, on a 25-node 4-arm
+lattice) is not the same measurement as one over ~811 values on a 203-node honeycomb: fewer
+nodes means a smaller fraction of the drawing has to be extrapolated, a simpler geometry to
+fit, and noisier correlations in both directions.
+
+**So the layout ordering should not be reported as a property of the layouts.** It is a
+sampling artefact, and any cross-layout comparison in this repo -- including the "chart is
+easiest" claims earlier in this document -- inherits it. Within a layout everything stands;
+across layouts, only the graph-vs-no-graph contrast is safe, because both arms are scored on
+the same nodes.

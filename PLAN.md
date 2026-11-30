@@ -113,9 +113,11 @@ for 2x. Capacity is now tested too: `--dim 128` (1.56M parameters
 against 405k) gives 0.550 against 0.567 at equal steps and would be 4x worse at equal
 compute. So **the transfer line is closed**: budget helps sublinearly, breadth and capacity
 do not help at all, and the remaining gap to 0.99 is a pretraining-and-scale question, i.e.
-a different project. What is left here is one cheap diagnostic: the layout ordering
-(chart > rings > hex, now across four regimes) may be a blankness artefact -- measure node
-counts and ink fraction per sector.
+a different project. The layout ordering is now explained and retired:
+`tools/sector_diag.py` shows chart/rings/hex score 6.7 / 14.7 / 50.7 nodes per held-out
+sector, perfectly monotone in the score, so the ordering is a sample-size artefact and not
+a property of the layouts. Cross-layout comparisons in this repo are not like-for-like;
+within a layout, and for graph-vs-no-graph on the same nodes, everything stands.
 
 ## 4. Order
 

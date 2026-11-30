@@ -111,6 +111,22 @@ a number that was briefly believed.
 | a flaky smoke test recorded as passing | piping the suite through `tail` swallowed the exit status; the int8 check failed one run in ten because it built an unseeded model with near-tied logits | seed it, and check the exit status (`set -o pipefail`) |
 | `--threads 2` results compared across harnesses | `index_add_` reductions are not deterministic: two identical mesh runs differ by up to 0.08 | ±0.06 is the honest precision of every mesh number |
 
+## 8. Cross-layout comparisons, including "chart is easiest"
+
+**Claim:** the synthetic layouts differ in how well the model extrapolates them (chart >
+rings > hex, in four training regimes).
+
+**Measured:** `tools/sector_diag.py` -- the held-out sector holds 6.7 nodes on the chart
+lattice, 14.7 on rings and 50.7 on the honeycomb, and the score ordering is perfectly
+monotone in that count. Distinct layouts, distinct sector sizes: the comparison was never
+like-for-like. Not blankness (0% blank nodes on every layout; chart has the least ink and
+the highest floor, yet the best score).
+
+**Replaced by:** nothing. The ordering is retired as a finding. Within a layout the results
+stand, and graph-vs-no-graph is safe because both arms are scored on the same nodes.
+**Lesson:** before comparing scores across configurations, check that the configurations are
+scored on the same quantity.
+
 ## What is left standing
 
 * Geometric edge features plus the learned gate: 7× validation MSE without harmonics, 54×
