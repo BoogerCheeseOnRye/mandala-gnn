@@ -800,10 +800,19 @@ two seeds, one harness):
   honest comparison.
 * **Depth 1** (no pooling) also drops it, so the pyramid is not incidental.
 
-One probe is still cheap and unanswered: **deep supervision with the
-stop-gradient**. If supervision recovers the gain with the path cut, the loop is
-producing a real sequence of answers and the roadmap keeps it as an architecture
-choice; if not, it is depth in disguise and the honest write-up says so.
+The last probe answered it: **supervision with the stop-gradient is 0.906**, no
+better than the cut alone (0.909) and below one pass (0.921). Supervision does
+not rescue the gain, so the loop is not producing a sequence of answers -- it is
+a weight-shared deep stack, and most of its value is credit assignment through
+depth.
+
+**What that leaves.** `--loop` is a way to spend compute without spending
+parameters, not a better model. The comparison that would settle whether it is
+even a good way is a *wider single pass* at the same parameter count (e.g. more
+attention heads or a larger `dim` with one pass, against the loop at 405k), which
+is not run here. Until it is, the honest line is "loop 2 buys ~0.03 r at twice
+the forward cost and no extra parameters", and `--loop 2 --loop-supervise` is the
+variant to use if you want the wedge number without the in-distribution cost.
 
 ## 3D: centre-out shells (planned)
 

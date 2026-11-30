@@ -138,10 +138,13 @@ nothing. Inside one `loop=3` checkpoint the refinement is monotone (pass 1/2/3 =
 Three probes in one harness (`runs/loop-probe`) say where the gain comes from:
 deep supervision keeps it and removes the cost (**loop 2 + supervision: 0.936
 wedge r with `val_mse` 0.00177**, against 0.921 / 0.00187 for one pass), a
-stop-gradient drops it to 0.909, and looping a depth-1 stack gives 0.901. So the
-loop is extra depth *through the pyramid*, most of its value is gradient flow,
-and `--loop 2 --loop-supervise` is the configuration that beats a single pass on
-both axes. Defaults stay at `loop=1` so existing checkpoints keep their meaning.
+stop-gradient drops it to 0.909, looping a depth-1 stack gives 0.901, and
+supervision *with* the path cut gives 0.906 -- so supervision does not rescue the
+gain, and the loop is depth rather than a sequence of answers. It is a
+parameter-free way to spend compute, not a better model, and the comparison that
+would settle that (a wider single pass at 405k) is not run here.
+`--loop 2 --loop-supervise` is the variant that beats one pass on both axes;
+defaults stay at `loop=1` so existing checkpoints keep their meaning.
 
 ### 3D lattices: tried, not adopted
 

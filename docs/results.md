@@ -522,6 +522,7 @@ switches answer it, all in one harness: honeycomb, 400 steps, two seeds,
 | loop 2 + deep supervision (`--loop-supervise`) | 0.936 +- 0.006 | 0.00170 | **0.00177** |
 | loop 2 + stop-gradient (`--loop-stopgrad`) | 0.909 +- 0.003 | 0.00247 | 0.00166 |
 | loop 2 at `--depth 1` (no pooling) | 0.901 +- 0.007 | 0.00262 | 0.00186 |
+| loop 2 + supervision + stop-gradient | 0.906 +- 0.021 | 0.00255 | 0.00174 |
 
 1. **The gain replicates**: +0.026 r here, +0.040 in the earlier harness. Same
    sign, similar size. Absolute values move ~0.02 between harnesses (a different
@@ -539,6 +540,10 @@ switches answer it, all in one harness: honeycomb, 400 steps, two seeds,
    Defaults stay `loop=1` so existing checkpoints and published numbers keep their
    meaning; `--loop 2 --loop-supervise` is the configuration to use.
 
-Still open, and cheap: deep supervision *with* a stop-gradient. If supervision
-recovers the gain when the path is cut, the loop really is producing a sequence of
-answers; if it does not, the gain was depth in disguise.
+5. **Supervision does not rescue it.** With the path cut *and* a loss on pass 1,
+   the result is 0.906: no better than the cut alone. So the gain is not "a
+   sequence of answers that supervision makes honest"; it is depth. The loop is a
+   weight-shared deep stack, and the honest comparison is an unshared stack with
+   the same parameter budget (a wider single pass), not a single pass of the same
+   width. That comparison is not run here, and until it is, `--loop` should be
+   described as a parameter-free way to spend compute, not as a better model.
