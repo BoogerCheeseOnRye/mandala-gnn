@@ -949,3 +949,20 @@ the likely ending, and it should be written up either way.
   say a small byte model on 1.8 MB will not get there by more steps.
 * What is left is the measured negative result plus the reusable layers. The
   next project starts from the layers, not from the drawings.
+
+## 1600-step check on the lattice claim, 2026-11-30
+
+The 400-step topology table ranks lattices. The claim that matters is thinner: that
+the graph matters and its specific shape does not. Re-run at 1600 steps
+(`runs/long-mesh`, two seeds, same drawing and harness): honeycomb 0.985 +- 0.001,
+random edges on the same positions 0.985 +- 0.002, no edges 0.823 +- 0.003 with
+validation MSE 18x worse.
+
+Both halves hold, and the negative gets stronger: rewiring is now exactly level with
+the honeycomb instead of 0.018 behind, so the honeycomb's wiring buys nothing at
+convergence. What is left of the inductive-bias story is the edge/no-edge gap, and
+that one is a ceiling difference rather than a speed difference.
+
+Which settles how the lattice tables should be read anywhere in this repo: they rank
+convergence speed. `scripts/reproduce.sh` has the 1600-step command if a lane ever
+needs the other number.

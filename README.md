@@ -92,6 +92,11 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   collapses to 0.24; remove the edge gate, 0.08.
 * The *specific* lattice does not earn its keep: random edges on the same 203
   positions land within 2 points of the honeycomb.
+* **At four times the budget that becomes exact.** Same drawing, 1600 steps
+  (`runs/long-mesh`, two seeds): honeycomb 0.985 ± 0.001, random edges on the same
+  positions 0.985 ± 0.002, **no edges 0.823 ± 0.003** with validation MSE 18×
+  worse. So the graph's existence is worth 0.16 r and its shape is worth nothing;
+  the 400-step 2-point edge over random wiring was convergence speed.
 * The grid's 6-point win disappears with disc patches (0.989 hex, 0.990 grid,
   `runs/abl-round`), so that was patch tiling, not topology.
 

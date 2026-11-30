@@ -55,7 +55,9 @@ because with no edges and no pooling every hidden cell has identical input.
 * **The specific lattice is not.** `rewired` uses the *same 203 node positions*
   as `hex` with random edges and lands within 2 correlation points (0.878 vs
   0.896). The honeycomb's 6-fold wiring buys ~1 point over a random graph at the
-  same points. The `rings`/`chart` rows are not a topology statement: they have
+  same points. That comparison was re-run at four times
+  the budget and the 1-point edge vanished; see "The lattice claim at 1600 steps"
+  at the end of this document. The `rings`/`chart` rows are not a topology statement: they have
   61 and 25 nodes, so they simply represent the drawing with far fewer patches.
 * **The grid's win is a tiling artefact.** Square patches tile a square grid
   exactly, which is free information. With disc patches (`--round-patches`,
@@ -629,3 +631,31 @@ the ranking did not survive it. That does not make the older tables wrong: a
 lattice that wins at 400 steps and ties at 1600 is a real statement about
 convergence speed. But it is a statement about speed, and the tables should be
 read that way until each lane has a long-budget point.
+
+## The lattice claim at 1600 steps, 2026-11-30
+
+The topology table above is a 400-step table, and the loop taught us what that
+means: a ranking at the demo budget ranks convergence speed. The repo's central
+claim is two claims -- the *graph* matters, its *shape* does not -- so both were
+re-checked at 1600 steps on the same drawing, same harness, two seeds
+(`runs/long-mesh`, with the honeycomb row from `runs/loop-long`):
+
+| mesh | wedge r @400 | wedge r @1600 | val MSE @1600 |
+|---|---|---|---|
+| honeycomb (`hex`) | 0.896 +- 0.010 | 0.985 +- 0.001 | 0.00099 |
+| random edges, same positions (`rewired`) | 0.878 +- 0.001 | 0.985 +- 0.002 | 0.00107 |
+| no edges (`none`) | 0.730 +- 0.002 | **0.823 +- 0.003** | **0.01814** |
+
+Both halves survive, and the second one gets sharper:
+
+* **The graph matters, and stays mattered.** No edges ends 0.16 r behind with 18x
+  the validation error. That is not a slow start; it is a ceiling. Message
+  passing is a capability, not a head start.
+* **The shape does not.** Honeycomb and random rewiring are now *exactly* level
+  (0.985 vs 0.985) rather than 0.018 apart. The honeycomb's 6-fold wiring buys
+  nothing once training has converged, which is the strongest form the negative
+  result has taken.
+* Which also means the 400-step ordering of lattices in the table above is a
+  statement about how fast they get there. `hex` and `rewired` differ in the same
+  way the loop variants did, and for the same reason: both are just inductive
+  bias, and this task converges the bias away.
