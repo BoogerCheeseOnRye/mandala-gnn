@@ -167,7 +167,7 @@ def recon_example(drawing: str, mesh: str = "hex", size: int = IMAGE,
                   val_sector: int = 0, mask_ratio: float = 0.2,
                   seed: int = 0, rotate_deg: float = 0.0,
                   edge_drop: float = 0.0, circle: bool = False,
-                  drop_edges: bool = False) -> ReconExample:
+                  drop_edges: bool = False, global_edges: bool = False) -> ReconExample:
     img = load_gray(drawing, size)
     m = build_mesh(mesh, size=size)
     if drop_edges:
@@ -176,6 +176,13 @@ def recon_example(drawing: str, mesh: str = "hex", size: int = IMAGE,
         # which confounds "no graph" with "different lattice".
         m = Mesh(m.pos_px, m.pos, torch.zeros((2, 0), dtype=torch.long),
                  torch.zeros(0, dtype=torch.long))
+    if global_edges:
+        # every node sees every node: does the graph buy anything that global mixing
+        # would not? Same nodes, same patches, same block, all-pairs adjacency.
+        n = m.pos.shape[0]
+        idx = torch.arange(n)
+        ei = torch.stack([idx.repeat_interleave(n), idx.repeat(n)], 0)
+        m = Mesh(m.pos_px, m.pos, ei, torch.zeros(ei.shape[1], dtype=torch.long))
     if rotate_deg:
         img = rotate(img, rotate_deg)
         m.pos_px = rotate_pos(m.pos_px, size, rotate_deg)

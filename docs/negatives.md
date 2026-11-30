@@ -35,7 +35,9 @@ variance, not signal. What matters is that *some* graph carries relative positio
 
 **Still true** (and this is the part that survived): removing the graph entirely costs 0.45
 of sector extrapolation at 1/8 held out and 0.83 at 1/2 (see `docs/results.md`,
-"the graph's contribution scales with the hole").
+"the graph's contribution scales with the hole"). And the lattice is not even the cheapest
+way to get relational mixing: all-pairs attention reaches 0.910 against 0.919 at 400 steps
+(`runs/global-*`), so what matters is that *some* relation exists, at whatever cost.
 
 ## 3. A tangent frame per vertex, for meshes: cannot be anchored
 

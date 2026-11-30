@@ -40,6 +40,7 @@ class Config:
     edge_gate: bool = True
     round_patches: bool = False
     drop_edges: bool = False
+    global_edges: bool = False
     mask_ratio: float = 0.2
     n_sectors: int = 8
     val_sector: int = 0
@@ -76,7 +77,8 @@ def run_recon(cfg: Config, save: bool = True, save_weights: bool = True) -> dict
     ex = recon_example(cfg.drawing, mesh=cfg.mesh, mask_ratio=cfg.mask_ratio,
                        n_sectors=cfg.n_sectors, val_sector=cfg.val_sector,
                        seed=cfg.seed, circle=cfg.round_patches,
-                       drop_edges=cfg.drop_edges)
+                       drop_edges=cfg.drop_edges,
+                       global_edges=cfg.global_edges)
     model = build(cfg, ex.patch_dim + 1, ex.patch_dim)
     opt, sched = _opt(model, cfg)
     # a fresh random mask every step: the model has to interpolate, not memorise
@@ -201,6 +203,8 @@ def main() -> None:
     p.add_argument("--dropout", type=float, default=Config.dropout)
     p.add_argument("--no-edge-gate", action="store_true")
     p.add_argument("--round-patches", action="store_true")
+    p.add_argument("--global-edges", action="store_true",
+                   help="all-pairs edges: does global mixing replace the graph?")
     p.add_argument("--drop-edges", action="store_true",
                    help="strip the edges from the chosen lattice: the matched no-graph control")
     p.add_argument("--mask-ratio", type=float, default=Config.mask_ratio)
@@ -227,7 +231,7 @@ def main() -> None:
                  blocks=a.blocks, heads=a.heads, harmonics=a.harmonics,
                  rbf_bins=a.rbf_bins, cell=a.cell, dropout=a.dropout,
                  edge_gate=not a.no_edge_gate, round_patches=a.round_patches,
-                 drop_edges=a.drop_edges,
+                 drop_edges=a.drop_edges, global_edges=a.global_edges,
                  mask_ratio=a.mask_ratio, n_sectors=a.n_sectors,
                  steps=a.steps, loop=a.loop, loop_supervise=a.loop_supervise,
                  loop_stopgrad=a.loop_stopgrad, lr=a.lr, seed=a.seed, out=a.out,

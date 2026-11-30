@@ -1183,3 +1183,34 @@ on/off comparison that could be an artifact of one configuration.
 Validation stays at 0.992 across all three settings, which is worth keeping in view: the
 metric that used to be the headline cannot tell the difference between a model that
 extrapolates half a drawing and one that does not.
+
+## Does global mixing replace the graph? Yes, and it sharpens the claim, 2026-11-30
+
+The obvious objection to the result above is that the no-edges control is crippled by
+construction: of course a model that cannot see another node cannot extrapolate, and a
+model with *global* mixing would match the local graph without needing a lattice at all.
+`--global-edges` makes the same architecture all-pairs (41,209 edges against 2,092), same
+nodes, same patches. Honeycomb, 400 steps, held-out 1/8 sector:
+
+| arm (400 steps) | held-out sector | edges | time |
+|---|---|---|---|
+| local hex lattice | **0.919 +- 0.011** (3 seeds) | 2,092 | 99 s |
+| all-pairs (`--global-edges`) | **0.910 +- 0.002** (2 seeds: 0.909 / 0.912) | 41,209 | 161 s |
+| no edges | 0.110 +- 0.223 | 0 | 51 s |
+
+**Global mixing matches the local lattice**, inside the seed spread. So the honest claim is
+not "locality is what matters" -- it is that **relational mixing between nodes is what
+matters, and any graph that carries relative position does the job.** That is the same
+conclusion the rewired control gave from the other direction (rewired 0.981 against hex
+0.987 at 1600 steps), arriving from a completely different ablation.
+
+What the lattice buys is efficiency, not capability: the same accuracy at 20x fewer edges
+and 1.6x less time. In a pipeline where the graph is cheap to construct (it is, for a
+drawing) that is the argument for the lattice; the moment a full attention layer is
+affordable, the lattice stops mattering.
+
+Caveat: this is a 400-step comparison, and everything in this repo that was compared at 400
+steps has later moved at 1600. The direction of the conclusion is safe -- the three arms
+span 0.11 to 0.92 and the ordering cannot reverse -- but the exact equality of hex and
+all-pairs at convergence is not yet measured. `--global-edges` at 1600 steps is the open
+run (about 11 minutes per seed).

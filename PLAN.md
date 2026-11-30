@@ -90,6 +90,14 @@ The repo is already 3.4k lines of package, 25 tools, a site, a paper page and te
 `reproduce.sh` that recomputes the headline table -- is worth doing *after* the headline
 table is the one from branch A.
 
+### E. Stress-test the headline claim (started)
+The rebuttal a reviewer will write: "your no-edges control is crippled, a global-mixing
+model would match you". `--global-edges` answers it: all-pairs attention scores 0.910
+against the lattice's 0.919 at 400 steps (`runs/global-*`), so relation matters and locality
+does not. Remaining: the same comparison at 1600 steps (11 min per seed), and one more
+drawing. If both hold, the claim is "relational mixing", which is weaker than "the lattice"
+and true.
+
 ## 4. Order
 
 1. **A2** (1600 steps, base / none / rewired, 3 seeds) -- decides whether the claim
