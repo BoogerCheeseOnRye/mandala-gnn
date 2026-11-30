@@ -120,7 +120,9 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   graph reaches **sector r 0.571 ± 0.004** against **0.426 ± 0.005** for the same nodes
   without edges — and the edge-less model is *worse than predicting the mean*
   (`runs/synth-transfer-*`). But 0.571 against 0.987 in-distribution says the architecture's
-  advantage is robust while its competence is narrow: it learns *a* mandala, not *mandalas*.
+  advantage is robust while its competence is narrow. Doubling the budget to 3000 steps
+  gives 0.615 with every layout still improving and the training loss still falling, so
+  that number is a lower bound on an unfinished model, not a ceiling.
 * The grid's 6-point win disappears with disc patches (0.989 hex, 0.990 grid,
   `runs/abl-round`), so that was patch tiling, not topology.
 

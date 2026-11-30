@@ -102,8 +102,11 @@ all-pairs arm, and the 1600-step comparison (~11 min per seed, does not fit one 
 `tools/synth_gnn.py` now scores a held-out sector and a matched no-graph control on frozen
 synthetic eval seeds: graph 0.571 +- 0.004 against 0.426 +- 0.005 on unseen drawings, with
 the control below the mean-patch floor. Mechanism transfers; competence does not (0.571
-against 0.987 in-distribution). Next is a budget and data question, not an architecture one:
-more steps, more layouts per step, and eventually a second generator.
+against 0.987 in-distribution). Doubling the budget to 3000 steps gives 0.615 with every
+layout improving and the training loss still falling, so the transfer number is a lower
+bound rather than a ceiling -- unfinished training, not (only) missing data. Next: a
+6000-9000 step run, which needs a longer window than one command here allows, then the
+layout ordering (chart easiest, hex hardest at both budgets).
 
 ## 4. Order
 

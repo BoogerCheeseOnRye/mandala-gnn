@@ -1252,3 +1252,41 @@ statement is that the architecture's advantage is robust while its competence is
 That gap -- mechanism robust, competence narrow -- is the natural next question for this
 repo, and it is a data-and-budget question (`--steps`, more layouts, a second generator)
 rather than an architecture one.
+
+## Is the transfer gap budget or data? At least partly budget, 2026-11-30
+
+The section above said the gap between 0.571 and 0.987 was "a data-and-budget question".
+Doubling the budget answers the first half of that (`runs/synth-budget3000-s0`, seed 0,
+same protocol, 3000 steps):
+
+| steps | sector r | hex | rings | chart | train loss |
+|---|---|---|---|---|---|
+| 1500 | 0.571 (0.567 / 0.575, 2 seeds) | 0.449 | 0.537 | 0.716 | 0.0152 @ 1350 |
+| 3000 | **0.615** (1 seed) | 0.490 | 0.569 | 0.786 | 0.0130 @ 2700 |
+
+Three things follow.
+
+**Budget still buys a lot.** +0.048 overall, and **every layout improves** (+0.04 hex,
++0.03 rings, +0.07 chart). Nothing is saturated, and the training loss is *still falling*
+when the run stops (0.0152 to 0.0130 between steps 1350 and 2700). So the model has not
+converged on its own training distribution: the 0.571 measured earlier was not a ceiling,
+it was "where 2.5 minutes of training on two threads gets you".
+
+**So the "narrow competence" reading needs qualifying.** At the budgets that fit a single
+5-minute command this model is unfinished, and its transfer number is a *lower bound*, not
+a property of the architecture. That is a real correction to the conclusion of the previous
+section, and it is the fourth time in this repo that a short budget has been mistaken for
+a limit.
+
+**The layout ordering is stable and unexplained.** Chart is consistently easiest (0.716 ->
+0.786), hex consistently hardest (0.449 -> 0.490), at both budgets. Different node counts
+and different sector content per layout; worth one run before it is called a finding.
+
+What would separate budget from data: a 6000-9000 step run, which does not fit the
+runtime available here (~4 min per 3000 steps on two threads). The command, for whoever
+has a longer window:
+
+```bash
+.venv/bin/python tools/synth_gnn.py --steps 9000 --threads 8 --seed 0 \
+    --sector 0.25 --out runs/synth-budget9000-s0
+```
