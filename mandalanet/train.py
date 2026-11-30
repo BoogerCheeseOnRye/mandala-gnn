@@ -204,6 +204,9 @@ def main() -> None:
     p.add_argument("--drop-edges", action="store_true",
                    help="strip the edges from the chosen lattice: the matched no-graph control")
     p.add_argument("--mask-ratio", type=float, default=Config.mask_ratio)
+    # the held-out sector is 1/n_sectors of the circle: 8 -> 45 deg, 4 -> 90 deg.
+    # This is the task-difficulty knob; --mask-ratio is not (it only sets dropout).
+    p.add_argument("--n-sectors", type=int, default=Config.n_sectors)
     p.add_argument("--steps", type=int, default=Config.steps)
     p.add_argument("--loop-supervise", action="store_true",
                    default=Config.loop_supervise,
@@ -225,7 +228,7 @@ def main() -> None:
                  rbf_bins=a.rbf_bins, cell=a.cell, dropout=a.dropout,
                  edge_gate=not a.no_edge_gate, round_patches=a.round_patches,
                  drop_edges=a.drop_edges,
-                 mask_ratio=a.mask_ratio,
+                 mask_ratio=a.mask_ratio, n_sectors=a.n_sectors,
                  steps=a.steps, loop=a.loop, loop_supervise=a.loop_supervise,
                  loop_stopgrad=a.loop_stopgrad, lr=a.lr, seed=a.seed, out=a.out,
                  threads=a.threads)

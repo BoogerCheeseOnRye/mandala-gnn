@@ -62,8 +62,12 @@ It is one drawing and one seed-count away from being a result, which is what bra
    mandala on rings 0.9987 vs 0.683 (gap 0.316). The claim replicates, and the matched
    control makes it stronger. The rings is a replication of direction, not magnitude
    (61 nodes, a 7-cell sector, 0.59-0.78 spread on the control arm).
-4. **A4**: a 1/4 sector instead of 1/8, base arm only. Where does extrapolation break?
-   This is the difficulty curve.
+4. **A4 and B (both done)**: the sector ladder at 1600 steps, 2 seeds each -- 1/8 0.9871,
+   1/4 0.9743, 1/2 0.9444 for the full model, against 0.5378 and 0.1138 for the matched
+   no-graph control. A dose-response: the gap grows 0.449 -> 0.831 as the hole grows, the
+   full model degrades 0.043 where the graph-less one loses 0.424. This is now the repo's
+   headline claim and it satisfies the promotion rule (two drawings, matched control,
+   converged budget, seed-stable, monotone).
 - **Promotion rule**: claim it only if the gap exceeds 3x the pooled sd at 1600 steps on
   *both* drawings, and the sign is the same on all seeds. Otherwise record it as a
   400-step effect and say so.

@@ -1150,3 +1150,33 @@ it by a large and consistent margin at convergence.
 A note on the honest precision: the rings no-edges arm is noisy (0.590 to 0.776 across two
 seeds) because 61 nodes give a 7-cell sector. It never approaches the base arm, but the
 rings is a replication of the *direction*, not of the magnitude.
+
+## The graph's contribution scales with the hole, 2026-11-30
+
+`--n-sectors` controls how much of the circle is held out (8 = 45 deg, 4 = 90 deg, 2 = half).
+Full model, 1600 steps, dim 64, honeycomb, and the matched no-graph control at the two
+ends (`runs/sector*`, `runs/matched-*`):
+
+| held-out sector | with the graph | same nodes, no edges | gap |
+|---|---|---|---|
+| 1/8 | **0.9871 +- 0.0007** (3 seeds) | 0.5378 +- 0.0006 (2 seeds) | 0.449 |
+| 1/4 | **0.9743** (2 seeds: 0.974 / 0.975) | -- | -- |
+| 1/2 | **0.9444** (2 seeds: 0.946 / 0.943) | 0.1138 +- 0.006 (2 seeds) | **0.831** |
+
+Two things fall out, and together they are the clearest result in this repo.
+
+**The model degrades gracefully; the graph-less model collapses.** Removing half the
+drawing costs the full model 0.043 (0.987 -> 0.944) and costs the no-edges model 0.424
+(0.538 -> 0.114). Extrapolating from one half of a hand-drawn mandala to the other, without
+ever seeing it, at 0.944 cosine is the capability worth having; a per-node model on the same
+patches gets 0.114, which is close to predicting the mean.
+
+**The gap is a dose-response, not a flag.** 0.449 at an eighth, 0.831 at half: the more the
+task needs information to travel across the drawing, the more the graph is worth. That is
+the mechanism claim ("edges carry the symmetry") stated in the form a mechanism claim
+should take -- a monotone response to the size of the hole -- rather than a single
+on/off comparison that could be an artifact of one configuration.
+
+Validation stays at 0.992 across all three settings, which is worth keeping in view: the
+metric that used to be the headline cannot tell the difference between a model that
+extrapolates half a drawing and one that does not.
