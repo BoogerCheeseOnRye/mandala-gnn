@@ -986,8 +986,11 @@ like capability rather than bias.
 does what this paragraph asked for -- icosphere/torus/sheet, kNN edges, a diffusion
 field solved on the mesh, a held-out patch, mesh-native edge features against
 length-only -- and its first icosphere run separates the arms (0.878 against -0.020
-interp r, matched parameters). It is not yet a result: one seed, one surface, and a
-neighbour-mean floor of 0.84 that neither arm beats. See `docs/results.md` for the
+interp r, matched parameters). **A second version has headroom.** On a folded sheet with a crease-barrier
+diffusion operator, `geom` reaches 0.996 interp r against a floor of 0.952 and a
+control at -0.113, with identical parameter counts; the crease-straddling hole is
+still unsolved by both arms (0.573 against a 0.717 floor). One seed, one surface,
+one beta -- a direction with a floor it can clear, not yet a transfer result. See `docs/results.md` for the
 three bugs that came before the number. The paragraph below is what it replaced, kept
 so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from

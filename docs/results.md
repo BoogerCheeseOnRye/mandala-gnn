@@ -735,3 +735,38 @@ of this tool produced numbers before these:
 
 Each was caught by the neighbour-mean floor, the smoke test, or a loss curve, not
 by the headline correlation. That is the argument for both of them existing.
+
+## Mesh transfer on a folded surface, 2026-11-30
+
+The icosphere above has no headroom: a one-hop average scores 0.998. So the
+surface and the operator were both changed to make locality useless. `fold` is a
+V-valley -- two flat sheets meeting at 90 degrees -- and the diffusion field is
+solved with a **crease barrier**: edge conductance falls as `exp(-beta * (1 -
+n_i.n_j))`, so the field cannot cross the fold and has to travel around the ends.
+Level 2 here is a 17x17 sheet (289 vertices); the held-out patch is centred on the
+crease so it straddles it. `--beta 12`, 600 steps, dim 64, identical parameter
+counts (220,529).
+
+| arm | hole r | interp r |
+|---|---|---|
+| `geom` (RBF + tangent azimuth + normal agreement + dihedral, gate) | 0.573 | **0.996** |
+| `plain` (length RBF only, gate) | 0.013 | -0.113 |
+| neighbour-mean floor | **0.717** | **0.952** |
+
+This is the first mesh number worth keeping:
+
+* **The candidate clears the floor where the control is nowhere.** On random gaps
+  `geom` reaches 0.996 against a floor of 0.952, with `plain` at -0.113. Filling a
+  gap without geometry is failing outright; filling it with geometry is beating a
+  one-hop average on a field that a one-hop average does not own.
+* **The crease-straddling hole is unsolved by both.** 0.573 against a floor of
+  0.717, i.e. neither arm reaches the average. Inside a contiguous patch over the
+  fold, the model has to reconstruct which side of the crease it is on with no
+  observed value nearby, and six blocks at dim 64 do not get there.
+* The separation between arms is not a parameter-count artefact: both arms carry
+  the same gate and the same 220,529 weights, and only the six geometry channels
+  differ.
+
+Still one seed, one surface, one beta. The next runs are torus and sheet at two
+seeds, plus a deeper stack for the crease hole; none are done, and this stays a
+direction until they are.

@@ -106,7 +106,26 @@ def sheet(n: int = 18, amp: float = 0.22):
     return pos, nrm / nrm.norm(dim=-1, keepdim=True).clamp(min=1e-9)
 
 
-SHAPES = {"ico": icosphere, "torus": torus, "sheet": sheet}
+def folded_sheet(n: int = 17, theta_deg: float = 90.0):
+    """A V-valley: two flat sheets meeting along x=0 at `theta_deg`.
+
+    This exists to break locality. A diffusion field with the crease weighted down
+    cannot be reached by averaging across the fold, so a model has to know where the
+    fold *is* -- which is the geometry the edge features carry and a length-only
+    control does not.
+    """
+    a = math.radians(theta_deg) / 2.0
+    g = torch.linspace(-1, 1, n)
+    xx, yy = torch.meshgrid(g, g, indexing="ij")
+    pos = torch.stack([xx * math.cos(a), yy, xx.abs() * math.sin(a)], -1).reshape(-1, 3)
+    nx = torch.where(xx < 0, torch.full_like(xx, math.sin(a)),
+                     torch.full_like(xx, -math.sin(a)))
+    nrm = torch.stack([nx, torch.zeros_like(xx), torch.full_like(xx, math.cos(a))],
+                      -1).reshape(-1, 3)
+    return pos, nrm
+
+
+SHAPES = {"ico": icosphere, "torus": torus, "sheet": sheet, "fold": folded_sheet}
 
 
 def build_shape(name: str, level: int):
@@ -116,13 +135,16 @@ def build_shape(name: str, level: int):
         return icosphere(level)
     if name == "torus":
         return torus(nu=max(8, 6 * level), nv=max(6, 3 * level))
+    if name == "fold":
+        return folded_sheet(n=max(9, 8 * level + 1))
     return sheet(n=max(8, 4 * level))
 
 
 # --------------------------------------------------------------------------- #
 # the field: steady state of a diffusion equation with pinned vertices
 # --------------------------------------------------------------------------- #
-def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8.0):
+def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8.0,
+                   nrm: torch.Tensor | None = None, beta: float = 0.0):
     """Solve (I + alpha L) y = b, b = +1 / -1 at two pinned vertices.
 
     This is what a relaxation solver converges to, so predicting it is a stand-in
@@ -132,6 +154,10 @@ def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8
     n = pos.shape[0]
     src, dst = edge_index
     w = 1.0 / (pos[dst] - pos[src]).norm(dim=-1).clamp(min=1e-6)
+    if nrm is not None and beta:
+        # a crease is a barrier: conductance falls with the fold angle
+        fold = 1.0 - (nrm[src] * nrm[dst]).sum(-1)
+        w = w * torch.exp(-beta * fold)
     a = torch.zeros((n, n), dtype=torch.float64)
     a.index_put_((src, dst), w.double(), accumulate=True)
     deg = a.sum(1)
@@ -146,12 +172,14 @@ def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8
     return y.float(), i, j
 
 
-def held_out_ball(pos: torch.Tensor, pins: tuple[int, int], frac: float = 0.2):
+def held_out_ball(pos: torch.Tensor, pins: tuple[int, int], frac: float = 0.2,
+                  centre: int | None = None):
     """A contiguous patch of vertices, the mesh version of the held-out wedge."""
     n = pos.shape[0]
     d = torch.cdist(pos, pos)
     # centre away from both pins, so the patch is not trivially interpolated
-    centre = int((d[:, list(pins)].min(dim=1).values).argmax())
+    if centre is None:
+        centre = int((d[:, list(pins)].min(dim=1).values).argmax())
     order = d[centre].argsort()
     radius = d[centre][order[int(frac * n)]]
     return d[centre] <= radius
@@ -225,8 +253,13 @@ def run(shape: str, arm: str, args) -> dict:
     torch.set_num_threads(args.threads)
     pos, nrm = build_shape(shape, args.level)
     edge_index = knn_edges(pos, k=args.k)
-    y, i, j = harmonic_field(pos, edge_index, alpha=args.alpha)
-    hole = held_out_ball(pos, (i, j), args.hole)
+    y, i, j = harmonic_field(pos, edge_index, alpha=args.alpha, nrm=nrm,
+                             beta=args.beta)
+    hole_centre = None
+    if shape == "fold":
+        # straddle the crease, or the patch is ordinary interpolation again
+        hole_centre = int(pos.norm(dim=-1).argmin())
+    hole = held_out_ball(pos, (i, j), args.hole, centre=hole_centre)
     feats = "plain" if arm.startswith("plain") else "geom"
     gate = not arm.endswith("nogate")
     feat = edge_features(pos, nrm, edge_index, feats)
@@ -320,6 +353,9 @@ def main() -> None:
     # to the mean; 40 is smooth enough to train and still a real solve
     p.add_argument("--alpha", type=float, default=40.0)
     p.add_argument("--hole", type=float, default=0.2)
+    p.add_argument("--beta", type=float, default=0.0,
+                   help="crease barrier strength; nonzero needs a shape with normals")
+    p.add_argument("--fold-angle", type=float, default=90.0)
     p.add_argument("--mask-ratio", type=float, default=0.2)
     p.add_argument("--lr", type=float, default=3e-3)
     p.add_argument("--threads", type=int, default=2)
