@@ -311,6 +311,7 @@ def run(shape: str, arm: str, args) -> dict:
         if step % max(1, args.steps // 5) == 0:
             history.append(float(loss.detach()))
 
+    model.eval()   # without this every evaluation ran with dropout on
     with torch.no_grad():
         train_mask = ~hole
         x = torch.stack([torch.where(train_mask, y, torch.zeros_like(y)),
@@ -326,6 +327,18 @@ def run(shape: str, arm: str, args) -> dict:
         interp_corr = float(masked_corr(out2["node_pred"], y[:, None], rnd[:, None]))
         interp_mse = float(masked_mse(out2["node_pred"], y[:, None], rnd[:, None]))
         gate_mean = float(out["gate_mean"])
+        # pose test: the same graph, rigidly rotated, evaluated with the same weights.
+        # The target is a scalar on the surface, so a truly invariant model must not
+        # change its answer; anything it loses here is what invariance would buy.
+        gen_r = torch.Generator().manual_seed(1234 + args.seed)
+        q, _ = torch.linalg.qr(torch.randn(3, 3, generator=gen_r))
+        q = q * torch.sign(torch.det(q))
+        feat_rot = edge_features(pos @ q.T, nrm @ q.T, edge_index, feats)
+        drift = float((feat_rot - feat).abs().max())
+        out_r = model(g.with_x(x), feat_rot)
+        out_r2 = model(g.with_x(x2), feat_rot)
+        rot_hole = float(masked_corr(out_r["node_pred"], y[:, None], hole[:, None]))
+        rot_interp = float(masked_corr(out_r2["node_pred"], y[:, None], rnd[:, None]))
 
     # the floor every arm has to beat: fill a node with the mean of its observed
     # neighbours. On a smooth field this is strong, which is exactly what makes a
@@ -345,6 +358,8 @@ def run(shape: str, arm: str, args) -> dict:
         "metrics": {"hole_corr": hole_corr, "hole_mse": hole_mse,
                     "interp_corr": interp_corr, "interp_mse": interp_mse,
                     "floor_hole_corr": floor_hole, "floor_interp_corr": floor_int,
+                    "rot_hole_corr": rot_hole, "rot_interp_corr": rot_interp,
+                    "feature_drift": drift,
                     "gate_mean": gate_mean, "params": model.n_params(),
                     "nodes": int(n), "edges": int(edge_index.shape[1]),
                     "hole_nodes": int(hole.sum())},
@@ -407,12 +422,15 @@ def main() -> None:
                   f"params {m['params']}", flush=True)
 
     print()
-    print(f"{'shape':6} {'arm':6} {'hole_corr':>16} {'hole_mse':>9} {'interp_r':>10} {'params':>8}")
+    print(f"{'shape':6} {'arm':6} {'hole_corr':>16} {'hole_mse':>9} {'interp_r':>10} "
+          f"{'rot_int':>9} {'drift':>7} {'params':>8}")
     for (shape, arm), ms in rows.items():
         r = [x["hole_corr"] for x in ms]
         print(f"{shape:6} {arm:6} {st.mean(r):+.3f} +- {st.pstdev(r):.3f}  "
               f"{st.mean(x['hole_mse'] for x in ms):9.4f} "
-              f"{st.mean(x['interp_corr'] for x in ms):10.3f} {ms[0]['params']:8}")
+              f"{st.mean(x['interp_corr'] for x in ms):10.3f} "
+              f"{st.mean(x['rot_interp_corr'] for x in ms):9.3f} "
+              f"{ms[0]['feature_drift']:7.2f} {ms[0]['params']:8}")
 
 
 if __name__ == "__main__":

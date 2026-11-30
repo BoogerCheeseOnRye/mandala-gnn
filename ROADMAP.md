@@ -1002,10 +1002,17 @@ integrate displacement into position and evaluate it. For a mesh surrogate the l
 is to use coordinates unless invariance across unseen rigid transforms is the actual
 requirement -- and that requirement has not been tested here.
 
-**The invariance claim is also not yet true.** A rotation check shows the `geom` frame
-changes features by 2.0 under a rigid transform; the frame is world-anchored, and two
-attempts at a covariant version failed (see `docs/results.md`, "Known defect"). Assert
-covariance in the smoke test before building further on the angular features. See `docs/results.md` for the
+**The invariance claim is also not yet true, and the pose test says so.** A rigid
+rotation of the same mesh leaves `relpos` at 0.723 of its 0.999 interp r and `geom` at
+0.375 of its own, with feature drift 1.80 and 2.00 respectively: the arm meant to be
+invariant is the one that breaks worst. The only arm with zero drift (`plain`) scores
+0.000, so invariance alone proves nothing.
+
+**The claim to test is now sharp.** Make the frame covariant, assert `drift < 1e-5` in
+the smoke test, then re-run this table: if `geom` holds ~0.999 under rotation while
+`relpos` loses 0.28, invariance is demonstrated and it is the SecMesh argument (a
+surrogate valid at any pose). Two covariant rewrites failed already; the failing
+selection rule is diagnosed in `docs/results.md`, "Known defect". See `docs/results.md` for the
 three bugs that came before the number. The paragraph below is what it replaced, kept
 so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from

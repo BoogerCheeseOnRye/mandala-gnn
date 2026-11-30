@@ -877,3 +877,39 @@ comparisons -- all arms saw the same meshes, and no mesh in these runs is rotate
 relative to another -- but it does mean "invariant mesh features" is not yet a thing
 this repo can claim to have tested. The next attempt should assert covariance as a
 unit test before any run, which is exactly what the smoke test did not do.
+
+## Pose test, and the dropout bug it exposed, 2026-11-30
+
+Three changes at once, so this table replaces the fold tables above rather than
+adding to them: evaluations now run in `model.eval()` (they never did -- every
+earlier mesh number was measured with dropout active), there is a pose test, and
+there is a direct number for how invariant each arm's features are (`drift`: the
+maximum feature change under a rigid rotation of the same mesh). Folded sheet,
+`beta 12`, 1200 steps, seed 0, 220,529 weights in every arm:
+
+| arm | hole r | interp r | **rotated** interp r | drift |
+|---|---|---|---|---|
+| `relpos` (world displacement) | **1.000** | 0.999 | **0.723** | 1.80 |
+| `geom` (tangent azimuth + normals + dihedral) | 0.600 | 0.999 | 0.375 | 2.00 |
+| `plain` (distance only) | 0.000 | 0.000 | 0.000 | 0.00 |
+| neighbour-mean floor | 0.717 | 0.953 | -- | -- |
+
+* **`relpos` solves the crease hole; `geom` is now clearly below the floor** (0.600
+  against 0.717). The earlier "geom ties the floor" reading came from dropout noise:
+  the same configuration measured 0.708-0.818 with dropout on and 0.600 with it off.
+  Interpolation barely moved (0.996-0.999 throughout), which is why the error hid.
+* **Neither arm is pose-robust, and the coordinate arm degrades more gracefully.**
+  Under the same rotation `relpos` keeps 0.723 of 0.999; `geom` keeps 0.375 of 0.999.
+  So the arm that was *supposed* to be invariant is the one that breaks worst -- it
+  is not invariant (drift 2.00), and its azimuth features go out of distribution
+  when the world axis moves.
+* **The only pose-stable arm is the one that learned nothing.** `plain` has drift
+  0.00 by construction and 0.000 correlation. Invariance with no capability is not a
+  result, which is exactly why the pose test has to be read next to the accuracy.
+
+What that leaves is a clean, testable claim rather than a fuzzy one: **make the frame
+covariant, and then invariance should show up as `geom` holding ~0.999 under rotation
+where `relpos` loses 0.28.** That would be the SecMesh argument (a surrogate that
+works on a mesh in any pose). The defect blocking it is diagnosed above, the failing
+selection rule is not fixed, and until it is, `drift` in this tool's output is the
+number that says whether an arm's features are actually invariant.
