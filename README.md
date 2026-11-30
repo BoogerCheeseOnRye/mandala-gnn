@@ -140,15 +140,18 @@ deep supervision keeps it and removes the cost (**loop 2 + supervision: 0.936
 wedge r with `val_mse` 0.00177**, against 0.921 / 0.00187 for one pass), a
 stop-gradient drops it to 0.909, looping a depth-1 stack gives 0.901, and
 supervision *with* the path cut gives 0.906 -- so supervision does not rescue the
-gain, so the loop is depth rather than a sequence of answers. But it is *cheap*
+gain, making the loop depth rather than a sequence of answers. But it is *cheap*
 depth: at roughly equal compute it beats an unshared stack with 53 % more
 parameters (0.914 for double blocks, 0.924 for a wider single pass, against
 0.947 shared at 405k). `--loop 2 --loop-supervise` is the variant to use -- it
 beats one pass on both axes and carries 35 % fewer parameters than a wider
 single pass with better `val_mse`. On the second drawing it does not hold up:
 loop 2 loses 0.012 on the star-8 mandala (inside the spread) and only
-supervision-on-loop stays ahead. Defaults stay at `loop=1`; the honeycomb table is
-the argument for when the loop is worth trying, not a general claim.
+supervision-on-loop stays ahead. At four times the budget all three converge to the same place (0.985 +- 0.001,
+0.986 +- 0.001, 0.987 +- 0.000 at 1600 steps), so the loop buys convergence speed,
+not accuracy. Defaults stay at `loop=1`, and the honeycomb table is a statement
+about the 400-step demo budget rather than a general claim -- worth saying because
+none of the other tables in this repo have a long-budget point either.
 
 ### 3D lattices: tried, not adopted
 

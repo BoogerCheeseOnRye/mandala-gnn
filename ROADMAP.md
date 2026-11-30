@@ -831,10 +831,17 @@ nominally best and inside the spread.
 So, by this section's own kill criterion, **the loop is not an architecture
 result**. It stays in the code as a knob (`--loop`, `--loop-supervise`,
 `--loop-stopgrad`), the honeycomb table stays as the argument for when it is worth
-trying, and the default stays `loop=1`. What would reopen it: a third drawing where
-supervision-on-loop wins outside the spread, or a training budget where the
-honeycomb gain survives (400 steps is short and this is a small model). Neither is
-promised here.
+trying, and the default stays `loop=1`. The budget check also ran, and it closes the question: at 1600 steps on the
+honeycomb the three variants converge to the same place (`runs/loop-long`) --
+loop 1 0.985 +- 0.001, loop 2 0.986 +- 0.001, loop 2 + supervision 0.987 +- 0.000,
+from 0.921 / 0.947 / 0.936 at 400. The loop buys convergence speed, not capacity;
+its one apparent advantage was a short-budget artifact.
+
+**What that changes wider than the loop.** The 400-step budget is a demo budget, and
+this is the first ranking in the repo that was re-checked at 4x and did not survive.
+The lattice and topology tables are still true at 400 steps, but they are statements
+about convergence speed. If one of them is going to be leaned on, give it a 1600-step
+point first; the commands are in `scripts/reproduce.sh`.
 
 ## 3D: centre-out shells (planned)
 

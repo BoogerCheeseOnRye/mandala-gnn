@@ -603,3 +603,29 @@ Which means the honest configuration note is: `--loop 2 --loop-supervise` is the
 variant to try if you want a wedge number, and `loop=1` stays the default because
 one drawing is not a rule. If the loop is ever claimed, this table is the thing
 that has to be beaten.
+
+## 1600 steps: the gain was convergence speed, 2026-11-29
+
+The last thing worth checking was whether the honeycomb gain survives a longer
+budget. Four times as long, same harness, same drawing (`runs/loop-long`):
+
+| variant | wedge r @400 | wedge r @1600 | val MSE @1600 |
+|---|---|---|---|
+| loop 1 | 0.921 +- 0.007 | 0.985 +- 0.001 | 0.00099 |
+| loop 2 | 0.947 +- 0.009 | 0.986 +- 0.001 | 0.00097 |
+| loop 2 + supervision | 0.936 +- 0.006 | 0.987 +- 0.000 | 0.00108 |
+
+The +0.026 is gone: +0.001, inside the spread, and all three sit at ~0.985.
+Supervision's `val_mse` advantage is gone too (it ends slightly *worse*). So the
+loop changes how fast the model gets there, not how far it goes -- it buys
+convergence speed and no capacity. Combined with the star-8 reversal, that closes
+the line: the loop is depth, its honeycomb advantage is a short-budget effect, and
+`loop=1` is the right default.
+
+**The caveat this raises for the rest of the repo.** Every comparison table here
+is at the 400-step demo budget -- `web/index.html` already calls that "a demo
+budget, not a tuned one". This is the first place the budget was quadrupled, and
+the ranking did not survive it. That does not make the older tables wrong: a
+lattice that wins at 400 steps and ties at 1600 is a real statement about
+convergence speed. But it is a statement about speed, and the tables should be
+read that way until each lane has a long-budget point.
