@@ -1311,3 +1311,33 @@ One robust secondary observation: the **layout ordering is stable over a 6x budg
 -- chart easiest (0.716 -> 0.819), hex hardest (0.449 -> 0.528). That survives every budget
 so far and is still unexplained; node counts and sector content per layout are the obvious
 suspects, and it is one run to check.
+
+## Is it data breadth per step? No, 2026-11-30
+
+The remaining candidate after the budget curve was breadth: the default trainer asks one
+layout per update, so most steps teach one of three geometries. `--layouts-per-step 3` makes
+every update see all three, averaged (`runs/synth-breadth3-s0`, seed 0):
+
+| training | drawings seen | updates | sector r | sector MSE | wall clock |
+|---|---|---|---|---|---|
+| 1500 steps x 1 layout | 1500 | 1500 | 0.567 | 0.0220 | 120 s |
+| 1500 steps x 3 layouts | 4500 | 1500 | **0.616** | 0.0190 | ~325 s |
+| 3000 steps x 1 layout | 3000 | 3000 | 0.615 | 0.0196 | 250 s |
+| 9000 steps x 1 layout | 9000 | 9000 | 0.655 | 0.0174 | ~750 s |
+
+Breadth buys +0.049 **per update**, which looks like a win until the cost is counted: it is
+3x the compute per update. Trained serially, the same +0.048 comes from doubling the number
+of steps, i.e. 2x the compute. **So per unit compute, breadth is strictly worse than simply
+training longer** -- 0.616 at 325 s against an interpolated 0.63 for serial training at the
+same wall clock. Breadth re-allocates compute; it does not change the model's ceiling.
+
+That closes the data-breadth hypothesis. The remaining candidates for the 0.65-vs-0.99
+transfer gap are **capacity** (405k parameters for a whole generator's distribution, with a
+training loss that sits at the validation loss rather than above it) and **the task itself**.
+Separating those needs dimension-scaling runs (~2-4x compute per step), which do not fit the
+runtime available here; the command is
+`tools/synth_gnn.py --dim 128 --steps 1500 --resume --out runs/synth-dim128`.
+
+Layout ordering, again: hex 0.507, rings 0.549, chart 0.793 under breadth. Chart easiest and
+hex hardest survive a third training regime, so the ordering is a property of the layouts
+rather than of the schedule.

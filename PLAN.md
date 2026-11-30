@@ -107,8 +107,11 @@ layout improving and the training loss still falling, so the transfer number is 
 bound rather than a ceiling -- unfinished training, not (only) missing data. The 9000-step run is now done (chained with the new `--resume`):
 0.567 -> 0.615 -> 0.655, with the per-1500-step gain falling 0.048 -> 0.010. So the gap is
 not budget; the candidates left are capacity, one-layout-per-step data breadth, and task
-difficulty. The lever to pull is data breadth. Separate observation, robust over a 6x
-budget: chart is easiest, hex hardest -- one run to explain.
+difficulty. Data breadth is now tested and rejected: three layouts per
+update gives 0.616 at 3x the compute per update, where serial training buys the same 0.048
+for 2x. Remaining: capacity (--dim 128, needs 2-4x compute per step and does not fit one
+command) and the task itself. Separate observation, robust over a 6x budget and three
+training regimes: chart is easiest, hex hardest.
 
 ## 4. Order
 

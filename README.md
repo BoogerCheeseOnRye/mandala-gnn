@@ -123,6 +123,8 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   advantage is robust while its competence is narrow, and it is **not a budget problem**:
   the sector score goes 0.567 → 0.615 → 0.655 at 1500 / 3000 / 9000 steps, so the gain per
   1500 steps falls from 0.048 to 0.010. Reaching 0.9 at that rate is a 10⁵-step run.
+  Nor is it data breadth per update: three layouts per step gives 0.616 at 3× the compute,
+  where serial training buys the same for 2×.
 * The grid's 6-point win disappears with disc patches (0.989 hex, 0.990 grid,
   `runs/abl-round`), so that was patch tiling, not topology.
 

@@ -86,6 +86,8 @@ def main() -> None:
                         "of a 9000-step run match one uninterrupted run")
     p.add_argument("--drop-edges", action="store_true",
                    help="strip the lattice's edges: matched no-graph control")
+    p.add_argument("--layouts-per-step", type=int, default=1,
+                   help="one update sees this many layouts (breadth per step)")
     p.add_argument("--sector", type=float, default=0.25,
                    help="held-out contiguous sector, as a fraction of the circle")
     a = p.parse_args()
@@ -120,15 +122,21 @@ def main() -> None:
     history = []
     for step in range(start, a.steps):
         model.train()
-        layout = LAYOUTS[step % len(LAYOUTS)]
-        patches, coords, mesh = drawing(layout, TRAIN_SEED + step, drop=a.drop_edges)
-        n = patches.shape[0]
-        ratio = 0.1 + (a.mask_max - 0.1) * float(torch.rand((), generator=gen))
-        k = max(1, int(round(ratio * n)))
-        mask = torch.zeros(n, dtype=torch.bool)
-        mask[torch.randperm(n, generator=gen)[:k]] = True
-        out = model(graph_for(patches, coords, mask, mesh))
-        loss = ((out["node_pred"][mask] - patches[mask]) ** 2).mean()
+        # breadth per step: the default asks one layout per update, so most updates teach
+        # one of three geometries. --layouts-per-step 3 makes every update see all of them.
+        loss = torch.zeros(())
+        for j in range(a.layouts_per_step):
+            layout = LAYOUTS[(step * a.layouts_per_step + j) % len(LAYOUTS)]
+            patches, coords, mesh = drawing(
+                layout, TRAIN_SEED + step * a.layouts_per_step + j, drop=a.drop_edges)
+            n = patches.shape[0]
+            ratio = 0.1 + (a.mask_max - 0.1) * float(torch.rand((), generator=gen))
+            k = max(1, int(round(ratio * n)))
+            mask = torch.zeros(n, dtype=torch.bool)
+            mask[torch.randperm(n, generator=gen)[:k]] = True
+            out = model(graph_for(patches, coords, mask, mesh))
+            loss = loss + ((out["node_pred"][mask] - patches[mask]) ** 2).mean() \
+                / a.layouts_per_step
         loss = loss + cfg.sparsity * out["gate_mean"]
         opt.zero_grad(set_to_none=True)
         loss.backward()
