@@ -343,7 +343,9 @@ def main() -> None:
     p.add_argument("--arm", default="both",
                    choices=["geom", "plain", "geom_nogate", "plain_nogate",
                             "both", "all"])
-    p.add_argument("--steps", type=int, default=800)
+    # 600 steps does not converge on the folded surface (one seed collapses to the
+    # mean); 1200 reproduces at +-0.002 across seeds. Do not lower this to save time.
+    p.add_argument("--steps", type=int, default=1200)
     p.add_argument("--seeds", type=int, default=2)
     p.add_argument("--seed-start", type=int, default=0)
     p.add_argument("--dim", type=int, default=64)

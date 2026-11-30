@@ -781,3 +781,40 @@ not the feature comparison. What to try next, cheapest first: 1200 steps at seed
 to separate slow convergence from collapse; a per-graph standardisation of the
 target instead of a global one; ten-step warmup; and only then the second surface.
 Until a second seed trains, this section stays a negative result about the rig.
+
+### Third pass: the budget was the bug, 2026-11-30
+
+The seed-1 collapse above was undertraining, not a lucky initialisation. At 1200
+steps the same run trains with loss still falling at step 600 (0.996 -> 1.032 ->
+0.722 -> 0.093 -> 0.043). Two seeds, 1200 steps, otherwise identical
+(`runs/mesh-fold-long`):
+
+| arm | hole r | interp r |
+|---|---|---|
+| `geom` | 0.710 +- 0.002 | **0.996 +- 0.002** |
+| `plain` | -0.160 +- 0.037 | -0.010 +- 0.020 |
+| neighbour-mean floor | **0.717** | **0.953** |
+
+Now it reproduces, and the spread is tiny: 0.996 +- 0.002 across two seeds where the
+600-step version gave 0.996 and -0.004.
+
+* **Gap filling: the features are worth everything.** 0.996 against a control at
+  -0.010 and a floor at 0.953, at matched parameters (220,529 both arms) and matched
+  gate. The control is not a straw man -- distance-only edge features is a SchNet-style
+  baseline -- but it is also not the strongest one; see below.
+* **The contiguous over-crease hole is still unsolved by the model**: 0.710 +- 0.002
+  against a floor of 0.717, i.e. tied with a one-hop average, while the control is far
+  below at -0.160. So the model beats the control everywhere and the *problem*
+  nowhere: reconstructing a patch that straddles the fold is apparently still a
+  neighbour-average problem at this depth.
+
+**What this does not license yet.** The control here carries no relative position at
+all beyond a scalar distance. A generic GNN with relative displacement features
+(`r_ij` as three numbers, EGNN-style) is the control that would tell whether
+*invariant* mesh features are special or whether any geometric encoding would do.
+That arm does not exist yet, and it is the one that decides the SecMesh question.
+
+The lesson worth keeping: the retraction two sections up was right about the 600-step
+number and wrong about the cause. Unexplained seed variance inside a single training
+budget is usually budget, not noise, and the cheapest test is doubling the steps
+before believing anything about initialisation.

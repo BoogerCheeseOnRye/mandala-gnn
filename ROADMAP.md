@@ -988,11 +988,17 @@ field solved on the mesh, a held-out patch, mesh-native edge features against
 length-only -- and its first icosphere run separates the arms (0.878 against -0.020
 interp r, matched parameters). **A second version has headroom, and an unstable rig.** The crease-barrier fold
 lowers the neighbour-mean floor to 0.717 (hole) and 0.953 (random gaps), so there is
-finally a target a local average does not own. But only seed 0 trains: `geom` reaches
-0.996 there and -0.004 at seed 1, with `lr=1e-3` also failing at seed 1. Two seeds
-average 0.496 +- 0.500. So the mesh comparison is **blocked on training stability**,
-not on features, and the next step is the rig (warmup, per-graph target scaling, a
-longer run at the failing seed) before any second surface. See `docs/results.md` for the
+finally a target a local average does not own. The seed-1 collapse turned out to be
+the step budget: at 1200 steps both seeds train, and two seeds give `geom`
+0.996 +- 0.002 interp r against a control at -0.010 +- 0.020 and a neighbour-mean
+floor of 0.953, with the over-crease hole tied with the floor (0.710 +- 0.002 vs
+0.717). See `docs/results.md`, "Third pass".
+
+**The control that decides the SecMesh question is still missing.** Distance-only
+edge features is a SchNet-style baseline, but a generic GNN with relative
+displacement features (`r_ij` in three numbers, EGNN-style) is the one that would
+separate "invariant mesh features are special" from "any geometric encoding works".
+Until that arm exists, the transfer claim is unproven in the direction that matters. See `docs/results.md` for the
 three bugs that came before the number. The paragraph below is what it replaced, kept
 so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from
