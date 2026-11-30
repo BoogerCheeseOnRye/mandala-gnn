@@ -1,0 +1,153 @@
+{
+  "config": {
+    "shape": "fold",
+    "level": 2,
+    "beta": 12.0,
+    "sweeps": 5,
+    "steps": 200,
+    "dim": 48,
+    "lr": 0.002,
+    "threads": 2,
+    "train_problems": 24,
+    "out": "runs/mesh-solver-smoke"
+  },
+  "metrics": {
+    "nodes": 289,
+    "sweeps": 5,
+    "err_after_sweeps": 0.97614586353302,
+    "err_model_correction": 1.0953822135925293,
+    "err_equal_time_sweeps": 0.97614586353302,
+    "extra_sweeps_affordable": 230,
+    "ms_model": 11.12031999946339,
+    "ms_sweep": 0.048226000217255205,
+    "curve": [
+      {
+        "extra_sweeps": 1,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 2,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 3,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 4,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 5,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 6,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 7,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 8,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 9,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 10,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 11,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 12,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 13,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 14,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 15,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 16,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 17,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 18,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 19,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 20,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 21,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 22,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 23,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 24,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 25,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 26,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 27,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 28,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 29,
+        "rel_err": 0.97614586353302
+      },
+      {
+        "extra_sweeps": 30,
+        "rel_err": 0.97614586353302
+      }
+    ]
+  },
+  "history": [
+    0.026947317644953728,
+    0.000183765689143911,
+    4.8280566261382774e-05,
+    2.735569921696879e-07,
+    4.7970079322112724e-05
+  ]
+}

@@ -67,6 +67,47 @@ the runtime.
 * The neighbour-mean floor is reported for every run and every arm has to beat it. On a
   smooth field it reaches 0.95, which is why the crease barrier exists.
 
+## Does it beat the solver? No, and the arithmetic shows why
+
+`tools/mesh_solver.py` sets up exactly the comparison the rest of this document lacks.
+A diffusion problem on the folded sheet (289 vertices, `alpha 1`), five Jacobi sweeps to
+a starting iterate, a network trained to predict the remaining correction
+(`runs/mesh-solver`):
+
+```
+error after 5 sweeps                    0.7894
+error with the model's correction       0.7865
+error after 218 extra sweeps            0.0006      <- same wall clock
+model inference 9.9 ms per problem, 0.05 ms per sweep
+sweeps needed to match the model        1
+```
+
+The model's correction is worth less than one additional sweep, and at equal wall clock
+the solver gets 218 sweeps and finishes the problem to 6e-4. This is not a training
+problem that more steps would fix: to be worth its own inference cost the model would
+have to reach an error below 6e-4, i.e. match 218 sweeps on a mesh where one sweep costs
+0.05 ms and one forward pass costs 200 sweeps.
+
+**That ratio is the whole story.** A Jacobi sweep is a sparse mat-vec, O(edges); a
+forward pass is six attention blocks at dim 40, O(blocks * edges * dim^2). On a small
+mesh the solver is trivial, so a surrogate has to be absurdly accurate to pay for
+itself, and it is not.
+
+Which is a useful negative result rather than a dead end, because it identifies the
+conditions under which the trade reverses: the surrogate only pays when a sweep is
+expensive relative to a forward pass --
+* much larger meshes, where the sparse mat-vec grows but so does the network (so this
+  alone probably does not help);
+* operators whose per-iteration cost is high (implicit or nonlinear solves, where each
+  sweep is a full residual evaluation and a line search);
+* amortisation across a *family* of problems, where one network replaces many solves
+  but the solve cost per problem is large.
+
+None of those is measured here, and the recommendation for SecMesh is therefore blunt:
+**do not put this in front of a cheap local operator on a small mesh.** Measure the
+sweep-to-forward-pass cost ratio first; if it is not much greater than 1, a surrogate
+cannot win no matter how well it trains.
+
 ## What is not established
 
 * **One seed, three surfaces, one synthetic target.** No surface has two seeds at the
@@ -74,16 +115,18 @@ the runtime.
 * **The target is not SecMesh's target.** A gradient of a harmonic solve is a plausible
   stand-in for a solver step, not evidence about your solver. It has no notion of
   energy, constraints, or mesh quality.
-* **No baseline against the solver itself.** The only comparison that matters for a
-  surrogate is "does it reach the same solution faster than running more iterations".
-  Nothing here measures that, so nothing here shows a speedup.
+* **No speedup, and now a measured loss.** The baseline exists: at equal wall clock the
+  solver reaches 6e-4 where the model's correction is worth less than one sweep. See the
+  section above. There is no configuration in this repo where the surrogate wins.
 * **No topology variation.** Every run uses kNN on one surface; real meshes have
   irregular connectivity, boundaries, and non-manifold bits.
 
 ## What would make it a candidate for SecMesh
 
-1. Replace the synthetic target with a real one: one CG or Gauss-Seidel step on a posed
-   mesh, or the residual after a fixed iteration budget.
+1. **Measure the cost ratio first.** If one solver iteration costs less than ~1/10 of a
+   forward pass, stop: the arithmetic above says the surrogate loses. It only pays where
+   iterations are expensive (nonlinear, implicit) or where one network amortises many
+   expensive solves.
 2. Measure time-to-tolerance against the solver at equal wall clock. Until that number
    exists, this is a curiosity.
 3. Train on several meshes of the same family and test on a held-out one (transfer

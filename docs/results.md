@@ -1065,3 +1065,30 @@ is not a distribution, but it is the first thing in this thread that generalises
 the mesh it was tuned on.
 
 Written up for a mesh pipeline rather than for this paper: `docs/mesh-surrogate.md`.
+
+## Against the solver, equal wall clock, 2026-11-30
+
+The comparison the mesh work has been missing. Folded sheet, 289 vertices, diffusion
+problem with `alpha 1`, five Jacobi sweeps as the starting iterate, a network (six
+blocks, dim 40) trained on 32 pin placements to predict the remaining correction
+(`runs/mesh-solver`):
+
+| | relative error |
+|---|---|
+| after 5 sweeps | 0.7894 |
+| with the model's correction | 0.7865 |
+| after 218 extra sweeps (equal wall clock) | **0.0006** |
+| sweeps needed to match the model | **1** |
+
+Model inference is 9.9 ms per problem; a sweep is 0.05 ms. So the network costs as much
+as 200 sweeps and is worth less than one.
+
+This is not undertraining in any way that matters: to pay for itself the model would
+need an error below 6e-4, i.e. beat 218 sweeps with a forward pass that costs 200 of
+them. The ratio of sweep cost to forward-pass cost decides the question, and on a
+289-node mesh that ratio is 200:1 against the surrogate.
+
+The useful part is that the ratio names the conditions under which the trade reverses:
+expensive iterations (nonlinear or implicit solves), or amortisation over a family of
+expensive problems. Neither is measured, and for a mesh pipeline the recommendation is
+therefore blunt: measure the ratio before building the surrogate.
