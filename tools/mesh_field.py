@@ -176,6 +176,35 @@ def harmonic_field(pos: torch.Tensor, edge_index: torch.Tensor, alpha: float = 8
     return y.float(), i, j
 
 
+def gradient_field(pos: torch.Tensor, edge_index: torch.Tensor,
+                   y: torch.Tensor) -> torch.Tensor:
+    """Per-vertex discrete gradient of the field: a *step direction* rather than a
+    value, and unlike a scalar it rotates with the mesh.
+
+    This is the mesh-side stand-in for what a solver surrogate would predict -- the
+    direction it should move a vertex -- and it is the only target here for which
+    rotation augmentation is a legitimate operation rather than a corrupted one.
+    """
+    src, dst = edge_index
+    d = pos[dst] - pos[src]
+    r2 = (d ** 2).sum(-1, keepdim=True).clamp(min=1e-12)
+    comp = (y[dst] - y[src]).unsqueeze(-1) * d / r2
+    acc = torch.zeros((pos.shape[0], 3), dtype=torch.float64)
+    acc.index_add_(0, dst, comp.double())
+    cnt = torch.zeros(pos.shape[0], dtype=torch.float64).index_add_(
+        0, dst, torch.ones(dst.shape[0], dtype=torch.float64))
+    g = (acc / cnt.clamp(min=1).unsqueeze(-1)).float()
+    return g / g.norm(dim=-1, keepdim=True).mean().clamp(min=1e-9)
+
+
+def cosine_sim(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) -> float:
+    if int(mask.sum()) == 0:
+        return 0.0
+    p, t = pred[mask], target[mask]
+    cos = (p * t).sum(-1) / (p.norm(dim=-1) * t.norm(dim=-1)).clamp(min=1e-9)
+    return float(cos.mean())
+
+
 def held_out_ball(pos: torch.Tensor, pins: tuple[int, int], frac: float = 0.2,
                   centre: int | None = None):
     """A contiguous patch of vertices, the mesh version of the held-out wedge."""
@@ -247,9 +276,9 @@ def edge_features(pos: torch.Tensor, nrm: torch.Tensor, edge_index: torch.Tensor
 
 
 class MeshNet(nn.Module):
-    def __init__(self, in_dim: int, edge_dim: int, dim: int = 64, depth: int = 3,
-                 blocks: int = 2, heads: int = 4, dropout: float = 0.1,
-                 gate: bool = True):
+    def __init__(self, in_dim: int, edge_dim: int, out_dim: int = 1, dim: int = 64,
+                 depth: int = 3, blocks: int = 2, heads: int = 4,
+                 dropout: float = 0.1, gate: bool = True):
         super().__init__()
         self.inp = nn.Sequential(nn.Linear(in_dim, dim), nn.GELU(), nn.Linear(dim, dim))
         self.drop = nn.Dropout(dropout)
@@ -258,7 +287,7 @@ class MeshNet(nn.Module):
              for _ in range(depth * blocks)]
         )
         self.head = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, dim), nn.GELU(),
-                                  nn.Linear(dim, 1))
+                                  nn.Linear(dim, out_dim))
 
     def forward(self, g: Graph, edge_feat: torch.Tensor):
         h = self.drop(self.inp(g.x))
@@ -299,8 +328,14 @@ def run(shape: str, arm: str, args) -> dict:
         feats = "geom"
     gate = not arm.endswith("nogate")
     feat = edge_features(pos, nrm, edge_index, feats)
-    g = Graph(x=torch.zeros(pos.shape[0], 2), pos=pos, edge_index=edge_index)
-    model = MeshNet(2, feat.shape[1], args.dim, args.depth, args.blocks,
+    if args.target == "grad":
+        y = gradient_field(pos, edge_index, y)
+        in_dim, out_dim, n_out = 4, 3, 3
+    else:
+        y = y[:, None]
+        in_dim, out_dim, n_out = 2, 1, 1
+    g = Graph(x=torch.zeros(pos.shape[0], in_dim), pos=pos, edge_index=edge_index)
+    model = MeshNet(in_dim, feat.shape[1], out_dim, args.dim, args.depth, args.blocks,
                     args.heads, args.dropout, gate=gate)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=5e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps,
@@ -323,10 +358,11 @@ def run(shape: str, arm: str, args) -> dict:
         # and the input must not be the same set, or the run learns to copy
         gap = ~keep & ~hole
         given = keep & ~hole
-        x = torch.stack([torch.where(given, y, torch.zeros_like(y)),
-                         given.float()], -1)
+        yobs = y * given.unsqueeze(-1).float() if n_out > 1 else y
+        x = torch.cat([yobs, given.float().unsqueeze(-1)], -1) if n_out > 1 else \
+            torch.stack([torch.where(given, y, torch.zeros_like(y)), given.float()], -1)
         out = model(g.with_x(x), feat_step)
-        loss = masked_mse(out["node_pred"], y[:, None].expand(-1, 1), gap[:, None])
+        loss = masked_mse(out["node_pred"], y, gap[:, None].expand(-1, n_out))
         loss = loss + 1e-4 * out["gate_mean"]
         opt.zero_grad()
         loss.backward()
@@ -339,22 +375,26 @@ def run(shape: str, arm: str, args) -> dict:
     model.eval()   # without this every evaluation ran with dropout on
     with torch.no_grad():
         train_mask = ~hole
-        x = torch.stack([torch.where(train_mask, y, torch.zeros_like(y)),
-                         train_mask.float()], -1)
+        if n_out > 1:
+            x = torch.cat([y * train_mask.unsqueeze(-1).float(),
+                           train_mask.float().unsqueeze(-1)], -1)
+        else:
+            x = torch.stack([torch.where(train_mask, y, torch.zeros_like(y)),
+                             train_mask.float()], -1)
         out = model(g.with_x(x), feat)
-        pred = out["node_pred"][:, 0]
-        hole_corr = float(masked_corr(pred[:, None], y[:, None], hole[:, None]))
-        hole_mse = float(masked_mse(pred[:, None], y[:, None], hole[:, None]))
-        # same model, random gaps everywhere: interpolation rather than filling
         rnd = torch.rand(n, generator=torch.Generator().manual_seed(99)) < 0.2
-        x2 = torch.stack([torch.where(~rnd, y, torch.zeros_like(y)), (~rnd).float()], -1)
+        if n_out > 1:
+            x2 = torch.cat([y * (~rnd).unsqueeze(-1).float(),
+                            (~rnd).float().unsqueeze(-1)], -1)
+        else:
+            x2 = torch.stack([torch.where(~rnd, y, torch.zeros_like(y)),
+                              (~rnd).float()], -1)
         out2 = model(g.with_x(x2), feat)
-        interp_corr = float(masked_corr(out2["node_pred"], y[:, None], rnd[:, None]))
-        interp_mse = float(masked_mse(out2["node_pred"], y[:, None], rnd[:, None]))
         gate_mean = float(out["gate_mean"])
-        # pose test: the same graph, rigidly rotated, evaluated with the same weights.
-        # The target is a scalar on the surface, so a truly invariant model must not
-        # change its answer; anything it loses here is what invariance would buy.
+
+        # pose test: the same graph, rigidly rotated, evaluated with the same
+        # weights. A scalar target is nearly pose-independent; a gradient target
+        # rotates with the mesh, which is what makes augmentation legitimate there.
         gen_r = torch.Generator().manual_seed(1234 + args.seed)
         q, _ = torch.linalg.qr(torch.randn(3, 3, generator=gen_r))
         q = q * torch.sign(torch.det(q))
@@ -362,23 +402,44 @@ def run(shape: str, arm: str, args) -> dict:
         drift = float((feat_rot - feat).abs().max())
         out_r = model(g.with_x(x), feat_rot)
         out_r2 = model(g.with_x(x2), feat_rot)
-        rot_hole = float(masked_corr(out_r["node_pred"], y[:, None], hole[:, None]))
-        rot_interp = float(masked_corr(out_r2["node_pred"], y[:, None], rnd[:, None]))
+
+        def score(pred, mask):
+            if n_out > 1:
+                return cosine_sim(pred, y, mask)
+            return float(masked_corr(pred[:, :1], y, mask[:, None]))
+
+        hole_corr = score(out["node_pred"], hole)
+        interp_corr = score(out2["node_pred"], rnd)
+        rot_hole = score(out_r["node_pred"], hole)
+        rot_interp = score(out_r2["node_pred"], rnd)
+        hole_mse = float(masked_mse(out["node_pred"], y, hole[:, None].expand(-1, n_out)))
+        interp_mse = float(masked_mse(out2["node_pred"], y, rnd[:, None].expand(-1, n_out)))
 
     # the floor every arm has to beat: fill a node with the mean of its observed
     # neighbours. On a smooth field this is strong, which is exactly what makes a
     # field a bad benchmark if the arms cannot clear it.
     def neighbour_mean(given: torch.Tensor) -> torch.Tensor:
         src, dst = edge_index
-        tot = torch.zeros(n).index_add_(0, dst, y[src] * given[src].float())
+        if n_out > 1:
+            tot = torch.zeros_like(y)
+            tot.index_add_(0, dst, y[src] * given[src].unsqueeze(-1).float())
+            cnt = torch.zeros(n).index_add_(0, dst, given[src].float())
+            return tot / cnt.clamp(min=1).unsqueeze(-1)
+        tot = torch.zeros(n).index_add_(0, dst, y[src, 0] * given[src].float())
         cnt = torch.zeros(n).index_add_(0, dst, given[src].float())
-        return torch.where(cnt > 0, tot / cnt.clamp(min=1), torch.zeros(n))
+        return torch.where(cnt > 0, tot / cnt.clamp(min=1), torch.zeros(n))[:, None]
 
-    floor_hole = float(masked_corr(neighbour_mean(~hole)[:, None], y[:, None], hole[:, None]))
-    floor_int = float(masked_corr(neighbour_mean(~rnd)[:, None], y[:, None], rnd[:, None]))
+    def floor_score(given: torch.Tensor, mask: torch.Tensor) -> float:
+        pred = neighbour_mean(given)
+        if n_out > 1:
+            return cosine_sim(pred, y, mask)
+        return float(masked_corr(pred, y, mask[:, None]))
+
+    floor_hole = floor_score(~hole, hole)
+    floor_int = floor_score(~rnd, rnd)
 
     return {
-        "config": {"shape": shape, "arm": arm, **{k: v for k, v in vars(args).items()
+        "config": {"shape": shape, "arm": arm, "target": args.target, **{k: v for k, v in vars(args).items()
                                                   if k != "func"}},
         "metrics": {"hole_corr": hole_corr, "hole_mse": hole_mse,
                     "interp_corr": interp_corr, "interp_mse": interp_mse,
@@ -420,6 +481,9 @@ def main() -> None:
                    help="rotate the mesh rigidly every training step, so a "
                         "coordinate-carrying arm is trained on the pose distribution "
                         "it will be evaluated in")
+    p.add_argument("--target", default="scalar", choices=["scalar", "grad"],
+                   help="scalar field, or its gradient (a step direction, which "
+                        "rotates with the mesh)")
     p.add_argument("--beta", type=float, default=0.0,
                    help="crease barrier strength; nonzero needs a shape with normals")
     p.add_argument("--fold-angle", type=float, default=90.0)

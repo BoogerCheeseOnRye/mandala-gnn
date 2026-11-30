@@ -1008,3 +1008,41 @@ rotation, the edge set shifts, and the target moves by 0.26. The collapse under
 augmentation is reproducible and the numbers in the table are exact; the causal
 explanation is weaker than the first draft suggested, and none of the conclusions above
 rest on the wrong 0.0.
+
+## A target that transforms with the pose, 2026-11-30
+
+The scalar field is the wrong target for the question that matters commercially,
+because it does not rotate: it is solved on the graph, so a rigid rotation of the mesh
+leaves it (almost) alone and augmentation is corrupted. A step direction is different.
+`--target grad` predicts the per-vertex discrete gradient of the harmonic field,
+`sum_j (y_j - y_i) (x_j - x_i) / |x_j - x_i|^2` averaged over neighbours, scaled to
+unit mean norm -- the direction a solver would move each vertex. **It rotates with the
+mesh** (verified: 2.4e-06 under a rigid transform), so augmentation becomes legitimate.
+
+Folded sheet, `beta 12`, 1200 steps, `relpos`, seed 0, metric = mean cosine over the
+masked vertices:
+
+| training | hole | interp | **rotated** interp |
+|---|---|---|---|
+| no augmentation | 0.948 | **0.923** | 0.715 |
+| rotated every step (run A) | 0.861 | 0.851 | **0.858** |
+| rotated every step (run B) | 0.812 | 0.771 | 0.841 |
+| neighbour-mean floor | -- | -- | -- |
+
+The trade is the textbook one and it now works as expected: augmentation costs about
+0.1 in-distribution and buys about 0.13 at a pose the model never saw, which brings the
+rotated score level with the in-distribution one. For a surrogate that must work on a
+mesh in an arbitrary pose, that is the right trade, and it is only available because the
+target transforms with the pose.
+
+**Reproducibility caveat, and it is a real one.** Runs A and B are the same command
+with the same seed and they differ by 0.08 in-distribution and 0.017 at the rotated
+pose: `index_add_` reductions on 2 threads are not deterministic, so the honest
+precision of everything in this section is about +-0.06 unless runs are pinned to one
+thread. The augmented arm is still ahead at the rotated pose in both repeats (0.841,
+0.858 against 0.715), and that gap is larger than the spread.
+
+For the port: **if the surrogate predicts a step direction on arbitrarily posed meshes,
+use coordinate features and train with random rigid rotations.** That configuration
+appears to be the one that survives pose change, and it is the first configuration in
+this thread that I would try inside SecMesh rather than merely suggest.

@@ -1,0 +1,50 @@
+{
+  "config": {
+    "shape": "fold",
+    "arm": "relpos",
+    "target": "grad",
+    "steps": 1200,
+    "seeds": 1,
+    "seed_start": 0,
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "dropout": 0.1,
+    "level": 2,
+    "k": 8,
+    "alpha": 40.0,
+    "hole": 0.2,
+    "augment_rotate": true,
+    "beta": 12.0,
+    "fold_angle": 90.0,
+    "mask_ratio": 0.2,
+    "lr": 0.003,
+    "threads": 2,
+    "out": "runs/mesh-grad-aug",
+    "seed": 0
+  },
+  "metrics": {
+    "hole_corr": 0.8123472929000854,
+    "hole_mse": 2.0535635948181152,
+    "interp_corr": 0.7706130743026733,
+    "interp_mse": 0.2017999142408371,
+    "floor_hole_corr": 0.46677741408348083,
+    "floor_interp_corr": 0.851917028427124,
+    "rot_hole_corr": 0.6944173574447632,
+    "rot_interp_corr": 0.8414115309715271,
+    "feature_drift": 1.8045508861541748,
+    "gate_mean": 0.322493314743042,
+    "params": 220787,
+    "nodes": 289,
+    "edges": 2422,
+    "hole_nodes": 61
+  },
+  "history": [
+    1.0740330219268799,
+    0.41875502467155457,
+    0.5448377132415771,
+    0.29333892464637756,
+    0.22873741388320923
+  ]
+}

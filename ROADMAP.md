@@ -1025,6 +1025,15 @@ noise. The mechanism is suggestive rather than established. So `relpos`'s 1.000 
 are (a) `inv` with more depth to attack the crease hole, and (b) a target that really
 does transform with the pose, where augmentation is legitimate.
 
+**A pose-transforming target fixes the augmentation story.** `--target grad` predicts a
+step direction (the per-vertex gradient of the field), which rotates with the mesh
+(verified 2.4e-06). On that target augmentation does what it should: `relpos` goes
+0.923 in-distribution / 0.715 rotated without it, and 0.771-0.851 / 0.841-0.858 with
+it -- a ~0.1 in-distribution cost for a ~0.13 out-of-distribution gain. Two identical
+runs differ by up to 0.08 because `index_add_` on two threads is not deterministic, so
+treat +-0.06 as the precision of the mesh numbers. This is the configuration to try in
+SecMesh: coordinate features, step-direction target, rotation augmentation.
+
 **The old claim to test, kept for the record:** Make the frame covariant, assert `drift < 1e-5` in
 the smoke test, then re-run this table: if `geom` holds ~0.999 under rotation while
 `relpos` loses 0.28, invariance is demonstrated and it is the SecMesh argument (a
