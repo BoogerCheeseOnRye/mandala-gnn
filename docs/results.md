@@ -1307,10 +1307,12 @@ data per step (one layout per step, so most steps teach one of three geometries)
 task itself (a quarter of an unseen drawing is genuinely hard). The honest state is: not
 budget, and the next lever is data breadth per step.
 
-One robust secondary observation: the **layout ordering is stable over a 6x budget change**
--- chart easiest (0.716 -> 0.819), hex hardest (0.449 -> 0.528). That survives every budget
-so far and is still unexplained; node counts and sector content per layout are the obvious
-suspects, and it is one run to check.
+One secondary observation: the **layout ordering is stable over a 6x budget change** --
+chart easiest (0.716 -> 0.819), hex hardest (0.449 -> 0.528). It was recorded here as
+unexplained. **It has since been explained and retired**: `tools/sector_diag.py` shows the
+scores are perfectly monotone in the number of nodes per held-out sector (6.7 / 14.7 / 50.7),
+so the comparison was never like-for-like. See "the layout ordering is a sample-size
+artefact" below.
 
 ## Is it data breadth per step? No, 2026-11-30
 

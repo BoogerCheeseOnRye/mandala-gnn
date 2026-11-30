@@ -103,7 +103,9 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   (`runs/long-mesh`, two seeds): honeycomb 0.985 ± 0.001, random edges on the same
   positions 0.985 ± 0.002, **no edges 0.823 ± 0.003** with validation MSE 18×
   worse. So the graph's existence is worth 0.16 r and its shape is worth nothing;
-  the 400-step 2-point edge over random wiring was convergence speed.
+  the 400-step 2-point edge over random wiring was convergence speed. (That no-edges arm
+  used `--mesh none`, a grid with its edges removed — a *different* node set. The matched
+  control, `--drop-edges`, is harsher: 0.538 against 0.987 on the held-out sector. See below.)
 
 * **The graph is what carries the drawing across a hole, and the effect scales with the
   hole.** Held-out sector at 1600 steps (`--n-sectors`), full model against the *same
