@@ -1219,3 +1219,36 @@ at all is not free either.
 Caveats, both real: the 650-step all-pairs arm is a **single seed**, and the two arms use
 the same *steps*, not the same wall clock (equal wall clock favours the lattice by more,
 not less). The 1600-step all-pairs run is ~11 minutes per seed and has not been done.
+
+## Transfer to unseen drawings: the mechanism transfers, the model does not, 2026-11-30
+
+Everything above is one drawing at a time. The stronger question is whether any of it
+survives a *different drawing* -- not another crop, another photograph. `mandalanet/synth.py`
+renders each lattice as line art with a fresh hand every time (node jitter, rotation, scale,
+stroke, ink), and `tools/synth_gnn.py` trains on those and scores the frozen eval seeds.
+Sector eval and the matched no-graph control were added for this run: 1500 steps, 2 seeds,
+18 held-out drawings (6 per layout), a contiguous quarter of each circle held out, ~24 nodes
+per drawing (`runs/synth-transfer-*`):
+
+| arm | sector r | sector MSE | mean-patch floor |
+|---|---|---|---|
+| graph | **0.571 +- 0.004** (0.567 / 0.575) | **0.0215** | 0.0309 |
+| same nodes, no edges | 0.426 +- 0.005 (0.421 / 0.432) | 0.0339 | 0.0309 |
+
+Two readings, and the second is the one that matters.
+
+**The mechanism transfers.** The graph is worth +0.145 of sector correlation on drawings the
+model has never seen, 35x the seed spread, and it turns a model that is *worse than
+predicting the mean* (0.0339 against a 0.0309 floor) into one that beats it by 30% of the
+error. Same direction as the single-drawing result, from a family the model was trained on
+only in the sense that the family is procedurally generated.
+
+**But absolute transfer is modest.** 0.571 is a long way from the 0.987 that the same
+architecture gets on a drawing it was trained on. The model learns *a* mandala, not
+*mandalas*: it has 405k parameters, 1500 steps and one layout per step, and it is being
+asked to generalise across a generator's whole hand-drawing distribution. The honest
+statement is that the architecture's advantage is robust while its competence is not.
+
+That gap -- mechanism robust, competence narrow -- is the natural next question for this
+repo, and it is a data-and-budget question (`--steps`, more layouts, a second generator)
+rather than an architecture one.

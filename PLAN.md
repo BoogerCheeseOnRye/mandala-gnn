@@ -98,6 +98,13 @@ model would match you". `--global-edges` answers it: all-pairs ties at 400 steps
 nothing, but its *locality* is not free either. Remaining: a second seed for the 650-step
 all-pairs arm, and the 1600-step comparison (~11 min per seed, does not fit one command).
 
+### F. Transfer across drawings (started, one result in)
+`tools/synth_gnn.py` now scores a held-out sector and a matched no-graph control on frozen
+synthetic eval seeds: graph 0.571 +- 0.004 against 0.426 +- 0.005 on unseen drawings, with
+the control below the mean-patch floor. Mechanism transfers; competence does not (0.571
+against 0.987 in-distribution). Next is a budget and data question, not an architecture one:
+more steps, more layouts per step, and eventually a second generator.
+
 ## 4. Order
 
 1. **A2** (1600 steps, base / none / rewired, 3 seeds) -- decides whether the claim

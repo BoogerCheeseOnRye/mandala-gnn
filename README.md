@@ -115,6 +115,12 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   locality entirely (`--global-edges`, 41,209 edges) ties at 400 steps (0.910 vs 0.919)
   and falls behind at 650 (0.938 vs 0.966), at 6.5× the cost per step — a graph with no
   locality is not free, it is just a slower way to learn the same thing.
+* **The mechanism transfers to unseen drawings; the model does not yet.** On 18 held-out
+  procedurally drawn mandalas (a fresh hand every time: jitter, rotation, stroke, ink), the
+  graph reaches **sector r 0.571 ± 0.004** against **0.426 ± 0.005** for the same nodes
+  without edges — and the edge-less model is *worse than predicting the mean*
+  (`runs/synth-transfer-*`). But 0.571 against 0.987 in-distribution says the architecture's
+  advantage is robust while its competence is narrow: it learns *a* mandala, not *mandalas*.
 * The grid's 6-point win disappears with disc patches (0.989 hex, 0.990 grid,
   `runs/abl-round`), so that was patch tiling, not topology.
 

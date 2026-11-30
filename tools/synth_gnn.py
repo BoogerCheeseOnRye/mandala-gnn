@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -33,7 +34,7 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mandalanet.graph import Graph  # noqa: E402
-from mandalanet.lattices import build_mesh  # noqa: E402
+from mandalanet.lattices import Mesh, build_mesh  # noqa: E402
 from mandalanet.synth import LAYOUTS, sample  # noqa: E402
 from mandalanet.train import Config, build  # noqa: E402
 
@@ -42,10 +43,22 @@ VAL_SEED = 300000
 VAL_PER_LAYOUT = 6
 
 
-def drawing(layout: str, seed: int, size: int = 128):
+def drawing(layout: str, seed: int, size: int = 128, drop: bool = False):
     patches, coords, img = sample(layout, torch.Generator().manual_seed(seed))
     mesh = build_mesh(layout, size=size)
-    return patches, coords, mesh
+    return patches, coords, (stripped(mesh) if drop else mesh)
+
+
+def stripped(mesh):
+    """The same nodes, the same patches, no edges: the matched no-graph control."""
+    return Mesh(mesh.pos_px, mesh.pos, torch.zeros((2, 0), dtype=torch.long),
+                torch.zeros(0, dtype=torch.long))
+
+
+def wedge_mask(coords: torch.Tensor, frac: float) -> torch.Tensor:
+    """A contiguous angular sector: what cannot be interpolated from its neighbours."""
+    ang = torch.atan2(coords[:, 1], coords[:, 0])
+    return (ang.abs() <= frac * math.pi).nonzero(as_tuple=True)[0]
 
 
 def graph_for(patches: torch.Tensor, coords: torch.Tensor, mask: torch.Tensor,
@@ -67,6 +80,10 @@ def main() -> None:
     p.add_argument("--mask-max", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default="runs/synth-gnn")
+    p.add_argument("--drop-edges", action="store_true",
+                   help="strip the lattice's edges: matched no-graph control")
+    p.add_argument("--sector", type=float, default=0.25,
+                   help="held-out contiguous sector, as a fraction of the circle")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     torch.set_num_threads(a.threads)
@@ -88,7 +105,7 @@ def main() -> None:
     for step in range(a.steps):
         model.train()
         layout = LAYOUTS[step % len(LAYOUTS)]
-        patches, coords, mesh = drawing(layout, TRAIN_SEED + step)
+        patches, coords, mesh = drawing(layout, TRAIN_SEED + step, drop=a.drop_edges)
         n = patches.shape[0]
         ratio = 0.1 + (a.mask_max - 0.1) * float(torch.rand((), generator=gen))
         k = max(1, int(round(ratio * n)))
@@ -117,13 +134,28 @@ def main() -> None:
     with torch.no_grad():
         for layout in LAYOUTS:
             for i in range(VAL_PER_LAYOUT):
-                patches, coords, mesh = drawing(layout, VAL_SEED + 100 * i + len(layout))
+                patches, coords, mesh = drawing(layout, VAL_SEED + 100 * i + len(layout),
+                                               drop=a.drop_edges)
                 n = patches.shape[0]
                 mask = torch.zeros(n, dtype=torch.bool)
                 mask[torch.randperm(n, generator=torch.Generator().manual_seed(i))[:n // 2]] = True
                 pred = model(graph_for(patches, coords, mask, mesh))["node_pred"]
                 val.append({"layout": layout, "mse": float(((pred[mask] - patches[mask]) ** 2).mean()),
                             "mean_mse": float(((patches[~mask].mean(0) - patches[mask]) ** 2).mean())})
+                # the same held-out drawing, but with a whole sector hidden instead
+                w = wedge_mask(coords, a.sector)
+                wm = torch.zeros(n, dtype=torch.bool)
+                wm[w] = True
+                wp = model(graph_for(patches, coords, wm, mesh))["node_pred"]
+                pv, tv = wp[w].flatten(), patches[w].flatten()
+                r = float(torch.corrcoef(torch.stack([pv, tv]))[0, 1]) if w.numel() > 2 else float("nan")
+                val[-1].update({"sector": float(((pv - tv) ** 2).mean()), "sector_n": int(w.numel()),
+                                "sector_r": r,
+                                "sector_mean_mse": float(((patches[~wm].mean(0) - patches[wm]) ** 2).mean())})
+    sec_mse = sum(v["sector"] for v in val) / len(val)
+    sec_r = sum(v["sector_r"] for v in val) / len(val)
+    print(f"held-out sector: model mse {sec_mse:.4f} r {sec_r:.3f} "
+          f"({sum(v['sector_n'] for v in val) // len(val)} nodes)", flush=True)
     val_mse = sum(v["mse"] for v in val) / len(val)
     mean_mse = sum(v["mean_mse"] for v in val) / len(val)
     print(f"held-out 50% mask: model mse {val_mse:.4f} · "
@@ -133,6 +165,7 @@ def main() -> None:
                os.path.join(a.out, "model.pt"))
     metrics = {"config": vars(cfg), "params": model.n_params(),
                "history": history, "val_mse_50pct": val_mse,
+               "sector_mse": sec_mse, "sector_r": sec_r, "val": val,
                "val_mean_patch_mse": mean_mse,
                "seconds": round(time.time() - t0, 1)}
     with open(os.path.join(a.out, "metrics.json"), "w") as f:
