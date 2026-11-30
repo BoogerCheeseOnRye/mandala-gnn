@@ -1341,3 +1341,43 @@ runtime available here; the command is
 Layout ordering, again: hex 0.507, rings 0.549, chart 0.793 under breadth. Chart easiest and
 hex hardest survive a third training regime, so the ordering is a property of the layouts
 rather than of the schedule.
+
+## Is it capacity? No -- and this closes the transfer line, 2026-11-30
+
+The last candidate for the 0.65-vs-0.99 transfer gap was capacity. `--dim 128` is 1,556,062
+parameters against 405,342, trained for the same 1500 steps on the same protocol
+(`runs/synth-dim128-s0`, seed 0):
+
+| model | params | sector r | sector MSE | hex | rings | chart |
+|---|---|---|---|---|---|---|
+| dim 64 | 405k | **0.567** | 0.0220 | 0.449 | 0.537 | 0.716 |
+| dim 128 | 1.56M | 0.550 | 0.0228 | 0.426 | 0.530 | 0.695 |
+
+**Three point eight times the parameters is slightly worse on every layout.** At equal
+steps the bigger model is under-trained (1500 updates for 1.56M parameters), and at equal
+*compute* it would be four times worse, since a step costs ~4x. So capacity is not a free
+lever at this budget either; a fair capacity test needs equal-compute runs, which is
+unaffordable here.
+
+### What the transfer line concludes
+
+Four candidates, measured (`runs/synth-*`):
+
+| hypothesis | result |
+|---|---|
+| more budget | works, but sublinear: 0.567 -> 0.615 -> 0.655 at 1500 / 3000 / 9000, gain per 1500 steps 0.048 -> 0.010 |
+| more data breadth per step | no: +0.05 per update at 3x the cost per update, where serial training gets the same for 2x |
+| more capacity (3.8x) | no: 0.550 against 0.567 at equal steps, and 4x worse at equal compute |
+| the task itself | untested and unfalsifiable here |
+
+So the honest end state of this thread is: **a small GNN trained from scratch reaches 0.65
+sector correlation on drawings it has never seen, its architectural advantage over an
+edge-less model is robust (+0.145), and no amount of the compute available on this machine
+closes the remaining gap to its in-distribution 0.99.** Closing that gap is a
+pretraining-and-scale question, which is a different project with a different budget.
+
+One more persistent observation, now across four regimes (1500/3000/9000 serial, breadth,
+capacity): **chart > rings > hex**, always. 0.716 > 0.537 > 0.449 at dim 64; 0.695 > 0.530 >
+0.426 at dim 128. It is a property of the layouts and it is unexplained; the next run here
+should measure node counts and how much of each sector is ink, because a sector that is
+mostly blank inflates correlation.

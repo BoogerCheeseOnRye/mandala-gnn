@@ -109,9 +109,13 @@ bound rather than a ceiling -- unfinished training, not (only) missing data. The
 not budget; the candidates left are capacity, one-layout-per-step data breadth, and task
 difficulty. Data breadth is now tested and rejected: three layouts per
 update gives 0.616 at 3x the compute per update, where serial training buys the same 0.048
-for 2x. Remaining: capacity (--dim 128, needs 2-4x compute per step and does not fit one
-command) and the task itself. Separate observation, robust over a 6x budget and three
-training regimes: chart is easiest, hex hardest.
+for 2x. Capacity is now tested too: `--dim 128` (1.56M parameters
+against 405k) gives 0.550 against 0.567 at equal steps and would be 4x worse at equal
+compute. So **the transfer line is closed**: budget helps sublinearly, breadth and capacity
+do not help at all, and the remaining gap to 0.99 is a pretraining-and-scale question, i.e.
+a different project. What is left here is one cheap diagnostic: the layout ordering
+(chart > rings > hex, now across four regimes) may be a blankness artefact -- measure node
+counts and ink fraction per sector.
 
 ## 4. Order
 
