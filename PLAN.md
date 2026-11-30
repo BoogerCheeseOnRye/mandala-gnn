@@ -1,0 +1,99 @@
+# Plan
+
+Written 2026-11-30. This is the ordered plan, not a wish list: every branch has a
+measured starting point, a decision rule, and an estimated cost. `docs/results.md` is
+the record of what has already been measured; this file is what happens next and why.
+
+## 1. Where things actually stand
+
+Closed, with measurements (details in `docs/results.md`):
+
+| line | outcome | evidence |
+|---|---|---|
+| loop / chaos depth | buys convergence speed, nothing at convergence | 0.985 / 0.986 / 0.987 at 1600 steps |
+| lattice shape (hex vs rewired) | a tie | 0.985 / 0.985, no-edges 0.823 |
+| edge geometry + gate | **the asset** | 7x val MSE without harmonics, 54x without the gate |
+| mesh inpainting recipe | works on 3 surfaces, pose-robust | 0.95 rotated / 0.95 interp on the torus |
+| mesh as a solver surrogate | **loses** | 200 sweeps at equal wall clock reach 6e-4, the model's correction is worth <1 sweep; stalled regime (alpha 4) gives no gain either |
+| the reconstruction task at mask 0.2 | **the metric is saturated** | val 0.987 +/- 0.003 at every mask ratio |
+
+That last row is the important one for the future of this repo. The story so far --
+"everything converges to 0.985, the lattice buys nothing" -- is partly an artifact of a
+saturated metric on a task that is too easy to distinguish architectures. Changing
+`--mask-ratio` does nothing to val (0.9843 / 0.9856 / 0.9874 at 0.7 / 0.5 / 0.2) because
+it only changes training-time dropout; the evaluation partition is fixed.
+
+## 2. The live claim: extrapolation around the drawing's symmetry
+
+Every run already reports `wedge_corr`: the model must reconstruct an entire held-out
+1/8 sector, i.e. it must use the drawing's *symmetry* rather than copy a neighbour.
+Honeycomb, 400 steps, 3 seeds, 405k parameters:
+
+| arm | val_corr | **wedge_corr** |
+|---|---|---|
+| geometric edges + gate | 0.988 +/- 0.003 | **0.919 +/- 0.011** (0.904 / 0.928 / 0.924) |
+| no edges (`--mesh none`) | 0.862 +/- 0.015 | **0.110 +/- 0.223** (0.352 / -0.186 / 0.164) |
+| no gate | 0.623 | 0.024 |
+| no harmonics | 0.669 | 0.038 |
+
+The sector separates the arms by 8x on means and 37x on single seeds, where val separates
+them by 1.6x. And the shape of the failure is the interesting part: without geometric
+edges the model does not degrade gracefully, it lands *below the mean baseline* on one
+seed -- it has no mechanism for relating a sector to its mirror image.
+
+This is the claim worth having: **geometric edge features are what make a GNN extrapolate
+around a drawing's symmetry, and a saturated reconstruction metric hides that completely.**
+It is one drawing and one seed-count away from being a result, which is what branch A is for.
+
+## 3. Branches
+
+### A. Make the sector claim solid (primary; ~3 h of CPU, ~40 min of my time)
+1. **A1 (done)**: 3 seeds at 400 steps, base vs no-edges. Gap 0.81 against a base sd of
+   0.011 -- and it did not survive (below).
+2. **A2 (done, and it corrected A1)**: at 1600 steps the sector gap is 0.164, not 8x:
+   base 0.9871 +- 0.0007 (3 seeds), rewired 0.9812 (1 seed), no edges 0.8234 +- 0.0025
+   (2 seeds). The 400-step gap was convergence speed for the third time in this repo.
+   The surviving claim is "geometric edges buy 0.164 of symmetry extrapolation at
+   convergence", not "they are what makes it possible". Lattice shape is still nothing.
+3. **A3**: the star mandala on the rings lattice, same protocol. Replication on a second
+   drawing is what turns a number into a claim.
+4. **A4**: a 1/4 sector instead of 1/8, base arm only. Where does extrapolation break?
+   This is the difficulty curve.
+- **Promotion rule**: claim it only if the gap exceeds 3x the pooled sd at 1600 steps on
+  *both* drawings, and the sign is the same on all seeds. Otherwise record it as a
+  400-step effect and say so.
+
+### B. Does the task have a real ceiling? (~1 h CPU)
+Sector ladder 1/8 -> 1/4 -> 3/8 with the base arm, 1600 steps. A graceful decay is a
+difficulty curve worth a figure; a cliff is a limit worth naming. This is the difference
+between "the model works" and "the model works up to here", and the second is more useful.
+
+### C. Close the negatives (30 min, no compute)
+One page, `docs/negatives.md`, collecting the four closed lines with their numbers: the
+loop, the lattice, the mesh recipe's limits, and the solver-surrogate loss. Link it from
+the README and the site. The distinguishing feature of this repo is that it reports what
+did not work with the same care as what did, and right now that is scattered across ten
+sections of `results.md`.
+
+### D. Product polish (only after A and B)
+The repo is already 3.4k lines of package, 25 tools, a site, a paper page and tests, so
+"flesh it out" is not the bottleneck. Anything here -- a public-API example, a
+`reproduce.sh` that recomputes the headline table -- is worth doing *after* the headline
+table is the one from branch A.
+
+## 4. Order
+
+1. **A2** (1600 steps, base / none / rewired, 3 seeds) -- decides whether the claim
+   survives convergence. Everything else depends on the answer.
+2. A3 (second drawing) at the budget A2 selects.
+3. B (sector ladder) at that budget.
+4. C, then update README / site / paper with whichever claim survived.
+5. D.
+
+## 5. What I will not do
+
+* Run the mesh surrogate further. Both regimes are measured and both lose; more compute
+  there buys nothing.
+* Tune `--mask-ratio` as a "hardness" knob. It does not move the metric.
+* Report a 400-step result at 1600 steps' authority. That mistake has been made twice in
+  this repo already and is why A2 comes first.

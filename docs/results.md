@@ -1092,3 +1092,31 @@ The useful part is that the ratio names the conditions under which the trade rev
 expensive iterations (nonlinear or implicit solves), or amortisation over a family of
 expensive problems. Neither is measured, and for a mesh pipeline the recommendation is
 therefore blunt: measure the ratio before building the surrogate.
+
+## The held-out sector, and 400 steps lying for the third time, 2026-11-30
+
+Every run reports `wedge_corr`: reconstruct a whole held-out eighth of the drawing, which
+requires relating a sector to its mirror image rather than copying a neighbour. It is the
+only metric here that was not saturated at 400 steps, so it was promoted to the primary
+one -- and then the same trap as the loop and the lattice caught it.
+
+**At 400 steps** (honeycomb, 3 seeds): full model 0.919 +- 0.011 on the sector, no edges
+0.110 +- 0.223 (one seed at -0.186, worse than the mean baseline). An 8x gap, and it
+looked like the no-edges model had no mechanism for symmetry at all.
+
+**At 1600 steps** (`runs/wedge1600-*`):
+
+| arm | val | **held-out sector** |
+|---|---|---|
+| geometric edges + gate | 0.9930 | **0.9871 +- 0.0007** (3 seeds: 0.986 / 0.988 / 0.987) |
+| random rewiring, same positions | 0.9929 | **0.9812** (1 seed) |
+| no edges | 0.9201 | **0.8234 +- 0.0025** (2 seeds: 0.821 / 0.826) |
+
+So the 8x was convergence speed, for the third time in this repo. The no-edges model does
+learn the sector given the budget: 0.82, not 0.11. The claim that survives is smaller and
+better supported: **geometric edges buy 0.164 of sector extrapolation at convergence, 65x
+the seed spread**, and random rewiring lands within 0.006 of the honeycomb.
+
+That last number is the familiar conclusion arriving from a new direction: what matters is
+that the graph carries geometric edges at all, not the lattice's shape. The honeycomb's
+specific geometry was never the asset; the edge features were.
