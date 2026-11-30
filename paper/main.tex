@@ -1,0 +1,377 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\bfseries What a graph is worth, and when:\\ symmetry extrapolation in hand-drawn mandalas\\ with a 405k-parameter geometric network}
+
+\author{BoogerCheeseOnRye\\
+\small code, weights and every run: \url{https://github.com/BoogerCheeseOnRye/mandala-gnn}}
+
+\date{30 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We ask a narrow question with a clean control: in a small graph network that reconstructs a
+hand-drawn mandala from the parts it can see, what is the graph actually contributing? On a
+405,342-parameter geometric GNN we find that a local lattice reaches $r=0.9871\pm0.0007$ on a
+contiguous sector of the drawing that is never optimised, while the \emph{same nodes and the
+same patches with the edges deleted} reach $0.5378\pm0.0006$ --- and that the gap is a
+dose--response in the size of the hole: $0.449$ at one eighth held out, $0.831$ at one half,
+where the full model degrades gracefully ($0.987\to0.944$) and the edge-less model collapses
+($0.538\to0.114$). Three further ablations locate the contribution precisely. Randomly
+rewiring the edges onto the same positions costs nothing ($0.9812$ against $0.9871$), so the
+lattice's \emph{shape} is not the asset. Replacing the lattice with all-pairs attention ties
+it at 400 steps ($0.910$ against $0.919$) and falls behind at 650 ($0.938$ against $0.966$) at
+6.5$\times$ the cost per step, so relational mixing is necessary and locality is a cheap
+prior. On procedurally drawn mandalas the same advantage survives to unseen drawings
+($+0.145$ sector $r$) but the model's absolute competence does not: $0.655$ at 9000 steps
+against $0.987$ in-distribution, with sublinear returns to budget and no gain from $3.8\times$
+the parameters or from three layouts per update. We report these as measured, including an
+earlier version of the headline that a longer budget reversed, and we release the repository
+in which every number in this paper is a file.
+\end{abstract}
+
+\section{Introduction}
+
+Graph neural networks are usually motivated by a relational inductive bias
+\cite{battaglia2018relational}: nodes exchange messages along edges, and the choice of edges
+encodes an assumption about what can influence what. In most applications the graph is given
+by the problem (a molecule, a mesh, a citation network). In a different class of problems the
+graph is a \emph{design decision} --- which pixels, patches or points are neighbours --- and
+then the natural question is not whether message passing helps, but which part of the graph
+design the result depends on.
+
+This paper is a controlled answer for one such setting. A hand-drawn mandala is a
+highly symmetric image; a network that reconstructs a whole contiguous sector of it, never
+shown during training, must use the symmetry rather than copy a neighbour. That makes
+``does the graph matter?'' a measurable question with a matched control: keep the nodes, keep
+the patches, delete the edges.
+
+Our contributions are:
+\begin{enumerate}
+  \item A held-out-\emph{sector} protocol that separates 405k-parameter architectures which a
+        saturated validation metric cannot tell apart (validation sits at $0.992$ whether the
+        model extrapolates one eighth of the drawing or one half).
+  \item A dose--response measurement of what the graph is worth: the gap between the full
+        model and a matched edge-less control grows monotonically with the size of the hole.
+  \item Three ablations that separate graph \emph{existence}, graph \emph{shape}, and graph
+        \emph{locality}, with the same architecture and identical scored nodes.
+  \item An honest account of where the advantage stops transferring, and of the measurements
+        that were wrong on the way --- including a 400-step headline that a 1600-step run
+        reversed.
+\end{enumerate}
+
+\section{Related work}
+
+Message passing networks \cite{gilmer2017neural} and their attention variants
+\cite{velickovic2018graph} have become the default for relational data, and geometric
+variants that build invariance into the message function are standard for point clouds and
+meshes \cite{satorras2021en, pfaff2021learning, sanchez2020graph}. Our block follows that
+line: edge messages carry angular harmonics of the relative displacement plus a learned gate.
+
+Set-based architectures with all-to-all interaction \cite{lee2019set, jaegle2021perceiver}
+are the natural alternative to a local graph, and they motivate our locality ablation: if a
+set transformer on the same patches matched the lattice, the lattice would be an
+implementation detail rather than a modelling choice. We test exactly that, with the same
+message block and the same parameters, by replacing the adjacency with all pairs.
+
+The geometric deep learning programme \cite{bronstein2021geometric} argues that symmetry
+structure should be built into an architecture rather than learned. Our result is a partial
+confirmation with a sharp boundary: geometric edge \emph{features} are worth a great deal,
+while the specific lattice that carries them is worth nothing measurable.
+
+\section{Method}
+
+\paragraph{Signal on a lattice.} A drawing is $128\times128$ greyscale. A lattice (honeycomb,
+radial rings, 4-arm chart) places $N$ nodes at fixed positions $\mathbf{x}_i\in\mathbb{R}^2$;
+for the honeycomb $N=203$ with $2{,}092$ directed edges. Each node owns an
+$8\times8$ patch, pooled to a $4\times4$ vector, so the input at node $i$ is a 16-vector with
+a visibility flag.
+
+\paragraph{Block.} Hidden state $\mathbf{h}_i\in\mathbb{R}^{64}$. For each edge $i\to j$ the
+message is a function of $\mathbf{h}_j$ and of geometric edge features computed from
+$\mathbf{x}_j-\mathbf{x}_i$: the edge length through 8 RBF bins, and $\kappa=4$ angular
+harmonics $\cos(k\theta),\sin(k\theta)$. A learned scalar gate per edge modulates the message
+before a 4-head attention aggregation and a residual update. Depth 3, 405,342 parameters.
+
+\paragraph{Objective.} Masked patch reconstruction: a random subset of visible patches is
+hidden each step and the squared error is taken on the hidden ones, plus a sparsity penalty on
+the gate mean. The held-out sector is \emph{never} supervised --- it is excluded from the
+training pool --- so its error measures extrapolation, not interpolation.
+
+\paragraph{Protocol.} Three fixed partitions of the circle: a random 1/8 reserved for
+validation, a contiguous 1/8 (or 1/4, or 1/2) sector reserved entirely, and the rest for
+training. All arms in a comparison are scored on the same nodes. We report Pearson $r$ on the
+held-out sector, MSE on the same, and a do-nothing floor: predict the mean visible patch at
+every hidden cell.
+
+\section{Results}
+
+\subsection{The sector is the metric; validation is saturated}
+
+Validation correlation is $0.987$ at a mask ratio of 0.2, $0.986$ at 0.5 and $0.984$ at 0.7
+--- the mask ratio only changes training-time dropout, and the evaluation partition is fixed.
+More importantly, validation stays at $0.992$ whether the model has to extrapolate one eighth
+of the drawing or one half, while the sector score moves from $0.987$ to $0.944$ and the
+matched control from $0.538$ to $0.114$. A saturated metric of this kind hides architecture
+differences completely, which is why every claim below is stated on the sector.
+
+\subsection{What the graph is worth, and how it scales}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+held-out sector & full model & same nodes, no edges & gap & seeds \\
+\midrule
+1/8 & $\mathbf{0.9871\pm0.0007}$ & $0.5378\pm0.0006$ & $0.449$ & 3 / 2 \\
+1/4 & $\mathbf{0.9743}$ & --- & --- & 2 / -- \\
+1/2 & $\mathbf{0.9444}$ & $0.1138\pm0.006$ & $0.831$ & 2 / 2 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out sector $r$ at 1600 steps, honeycomb, 405k parameters. The full model
+degrades gracefully as the hole grows ($0.987\to0.944$); the matched edge-less control
+collapses ($0.538\to0.114$). The gap is monotone in hole size.}
+\label{tab:hole}
+\end{table}
+
+Table~\ref{tab:hole} and Figure~\ref{fig:hole} are the central measurement. Two properties
+matter. First, removing half the drawing costs the full model $0.043$ and the edge-less model
+$0.424$: the graph is what carries the drawing across the hole. Second, the gap is a
+\emph{dose--response} ($0.449\to0.831$) rather than a flag, which is the form a mechanism
+claim should take --- a single on/off comparison could be an artefact of one configuration.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.52\textwidth]{fig/hole.pdf}
+\caption{Held-out sector $r$ against the fraction of the drawing withheld. The full model
+degrades by $0.043$; the matched no-edge control by $0.424$. Values from
+Table~\ref{tab:hole}.}
+\label{fig:hole}
+\end{figure}
+
+\subsection{Shape is nothing, mixing is necessary, locality is a cheap prior}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\textwidth]{fig/graphkind.pdf}
+\caption{The graph exists, its shape does not matter, and neither does the specific lattice
+geometry: random rewiring of the same positions is within $0.006$ of the honeycomb, while
+deleting the edges costs $0.449$.}
+\label{fig:graphkind}
+\end{figure}
+
+\paragraph{Shape.} Randomly rewiring the honeycomb's edges onto the same node positions
+scores $0.9812$ against the honeycomb's $0.9871$ (Figure~\ref{fig:graphkind}). The lattice's
+specific geometry was never the asset.
+
+\paragraph{Existence.} Deleting the edges and keeping everything else --- the matched control
+of Table~\ref{tab:hole} --- costs $0.449$.
+
+\paragraph{Locality.} Replacing the adjacency with all pairs (41{,}209 edges against 2{,}092,
+same block, same parameters) ties the lattice early and falls behind: $0.910\pm0.002$ against
+$0.919\pm0.011$ at 400 steps, and $0.9382$ against $0.9659\pm0.0057$ at 650 steps. It also
+costs $6.5\times$ more per step ($0.40$\,s against $0.06$\,s). Every all-pairs edge begins
+uninformed, so $20\times$ the edges means $20\times$ the things to learn; local connectivity
+acts as a prior that pays off with training. Locality is not what makes extrapolation possible
+--- relational mixing is --- but it is the cheap form of it, and at equal wall clock it is far
+ahead.
+
+\subsection{Transfer to unseen drawings}
+
+All of the above is one drawing at a time. We also train on procedurally rendered mandalas
+(fresh node jitter, rotation, scale, stroke width, ink and paper per sample) and score a
+contiguous quarter of drawings that are never trained on. The mechanism transfers but the
+competence does not (Figure~\ref{fig:transfer}):
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+training & steps & sector $r$ (unseen drawings) & sector MSE & floor \\
+\midrule
+graph, 1 layout/step & 1500 & $0.567$ & $0.0220$ & $0.0309$ \\
+graph, 1 layout/step & 3000 & $0.615$ & $0.0196$ & $0.0309$ \\
+graph, 1 layout/step & 9000 & $\mathbf{0.655}$ & $\mathbf{0.0174}$ & $0.0309$ \\
+same nodes, no edges & 1500 & $0.426\pm0.005$ & $0.0339$ & $0.0309$ \\
+3 layouts per step & 1500 & $0.616$ & $0.0190$ & $0.0309$ \\
+dim 128 (1.56M params) & 1500 & $0.550$ & $0.0228$ & $0.0309$ \\
+\midrule
+in-distribution, same model & 1600 & $0.987$ & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{Transfer. The graph's advantage survives ($+0.145$, and the control falls below the
+mean-patch floor), but absolute competence is far below in-distribution, and the gain per
+1500 steps falls from $0.048$ to $0.010$. Breadth and capacity do not help.}
+\label{tab:transfer}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.52\textwidth]{fig/transfer.pdf}
+\caption{Sector $r$ on unseen drawings against optimisation steps. Returns are logarithmic:
+$0.9$ at this rate is a $10^5$-step run, so the remaining gap is not a budget problem.}
+\label{fig:transfer}
+\end{figure}
+
+Three further levers were tested and did not help. \emph{Data breadth}: three layouts per
+update gives $+0.049$ per update at $3\times$ the cost per update, where serial training gets
+the same $+0.048$ for $2\times$. \emph{Capacity}: $3.8\times$ the parameters scores $0.550$
+against $0.567$ at equal steps, and would be $4\times$ worse at equal compute. \emph{The task
+itself} is the remaining candidate and we cannot separate it here. Closing the gap to
+in-distribution performance is a pretraining-and-scale question rather than anything available
+on a two-core machine.
+
+\section{What did not work}
+
+We report these because each was briefly believed.
+
+\paragraph{Depth without weights.} An extra pass over a shared block (a ``chaos loop'') beat
+the baseline by $0.007$ at 400 steps and tied it exactly at 1600 ($0.985$/$0.986$/$0.987$).
+It buys convergence speed, not capability.
+
+\paragraph{Learned geometric invariance for meshes.} A per-vertex tangent frame cannot be
+anchored canonically on a symmetric surface: neighbour offsets cancel and any frame-selection
+rule is tie-unstable, so the invariant arm cannot place a position-dependent hole ($0.310$
+against $1.000$ for coordinate features). Coordinate features survive a pose change only when
+trained with rigid rotations \emph{and} the target itself transforms with the pose.
+
+\paragraph{Augmentation on a non-rotating target.} Rotation augmentation on a scalar field
+solved from the graph, which does not rotate, destroys the model: $0.999\to-0.674$.
+
+\paragraph{A graph network as a solver surrogate.} Predicting the correction to a partially
+converged diffusion solve loses by two orders of magnitude at equal wall clock: the same time
+buys 218 Jacobi sweeps and reaches $6\times10^{-4}$ relative error, while one forward pass
+costs as much as 200 sweeps and the correction is worth less than one. A sweep is a sparse
+mat-vec; a forward pass is six attention blocks. The ratio, not the model, decides.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{No external baselines.} We compare graph variants of one architecture against
+        each other, never against a CNN, a U-Net, or a set transformer with global attention.
+        The all-pairs arm is the closest we come, and it uses the same block. We therefore
+        cannot say this architecture is better than any other approach; only what its graph
+        contributes.
+  \item \textbf{Small models, small data.} 405k parameters, four hand-drawn images, and 9000
+        steps at most. Absolute numbers should not be read as state of the art at anything.
+  \item \textbf{Seed counts vary.} The 1600-step honeycomb arm has three seeds and the
+        1/2-hole arms two; single-seed cells are marked. Thread-level nondeterminism in
+        \texttt{index\_add\_} gives a run-to-run spread of about $0.06$ in the mesh setting,
+        though the drawing results below report their own spreads.
+  \item \textbf{Distinct layouts are not comparable.} The synthetic layouts hold 6.7, 14.7 and
+        50.7 nodes in a quarter-sector, and scores are perfectly monotone in that count, so an
+        apparent ordering across layouts was a sample-size artefact. Within-layout comparisons
+        and graph-vs-no-graph are unaffected; cross-layout claims are not made.
+  \item \textbf{One correlation statistic.} Pearson $r$ on patch values flatters models on
+        mostly-blank regions; the mean-patch floor is reported alongside every cell for this
+        reason, but a perceptual or structural metric would be a stronger test.
+\end{itemize}
+
+\section{Reproducibility}
+
+Every number in this paper is a file in the repository, and the figures are regenerated
+from those files by a script that fails loudly if one is missing.
+
+\begin{quote}\footnotesize\raggedright
+\textbf{Main table}\quad \texttt{runs/wedge1600-*}\\
+\texttt{runs/sector4-s*}, \texttt{runs/sector2-s*}\\
+\textbf{Matched control}\quad \texttt{runs/matched-hex-drop-s*},
+\texttt{runs/sector2-drop-s*}\\
+\textbf{Locality}\quad \texttt{runs/global-s*}, \texttt{runs/base650-s*},
+\texttt{runs/global650-s*}\\
+\textbf{Transfer}\quad \texttt{runs/synth-transfer-s*}, \texttt{runs/synth-budget3000-s0},
+\texttt{runs/synth-budget9000-s0}, \texttt{runs/synth-breadth3-s0},
+\texttt{runs/synth-dim128-s0}
+\end{quote}
+
+{\footnotesize
+\begin{verbatim}
+python -m mandalanet.train --drawing drawings/hex-tessellation.jpg \
+    --mesh hex --steps 1600 --dim 64 --threads 2 --seed 0 --out runs/base
+python -m mandalanet.train ... --drop-edges --out runs/no-edges   # matched control
+python -m mandalanet.train ... --n-sectors 2                       # half held out
+python -m mandalanet.train ... --global-edges                      # locality ablation
+python tools/synth_gnn.py --steps 9000 --threads 2 --resume        # transfer, chainable
+python tests/smoke.py
+\end{verbatim}
+}
+
+Two errors found by re-running are documented in the repository and worth repeating: three
+separate claims reversed when a 400-step comparison was repeated at 1600 steps, and a
+``no edges'' control turned out to be a different node set (a grid with its edges removed),
+which confounded graph existence with lattice choice and understated the effect by half.
+
+\section{Conclusion}
+
+For this class of problem the useful statement is not ``graph networks help''. It is that
+relational mixing is necessary, that the graph's shape is worth nothing measurable, that
+locality is a cheap and effective prior rather than a requirement, and that the value of all
+of it is proportional to how far information has to travel --- $0.449$ of sector correlation
+when a drawing loses an eighth of itself, $0.831$ when it loses half. A network that cannot
+mix collapses where a network that can degrades gracefully, and the same architecture transfers
+its advantage to unseen drawings while remaining far from its in-distribution accuracy.
+
+\begin{thebibliography}{9}
+
+\bibitem{battaglia2018relational}
+P.~W. Battaglia et al.
+\newblock Relational inductive biases, deep learning, and graph networks.
+\newblock \emph{arXiv:1806.01261}, 2018.
+
+\bibitem{gilmer2017neural}
+J.~Gilmer, S.~S. Schoenholz, P.~F. Riley, O.~Vinyals, G.~E. Dahl.
+\newblock Neural message passing for quantum chemistry.
+\newblock \emph{ICML}, 2017.
+
+\bibitem{velickovic2018graph}
+P.~Veli\v{c}kovi\'c, G.~Cucurull, A.~Casanova, A.~Romero, P.~Li\`o, Y.~Bengio.
+\newblock Graph attention networks.
+\newblock \emph{ICLR}, 2018. arXiv:1710.10903.
+
+\bibitem{satorras2021en}
+V.~G. Satorras, E.~Hoogeboom, M.~Welling.
+\newblock E(n) equivariant graph neural networks.
+\newblock \emph{ICML}, 2021. arXiv:2102.09844.
+
+\bibitem{pfaff2021learning}
+T.~Pfaff, M.~Fortunato, A.~Sanchez-Gonzalez, P.~W. Battaglia.
+\newblock Learning mesh-based simulation with graph networks.
+\newblock \emph{ICLR}, 2021. arXiv:2010.03409.
+
+\bibitem{sanchez2020graph}
+A.~Sanchez-Gonzalez et al.
+\newblock Learning to simulate complex physics with graph networks.
+\newblock \emph{ICML}, 2020. arXiv:2002.09405.
+
+\bibitem{lee2019set}
+J.~Lee, Y.~Lee, J.~Kim, A.~R. Kosiorek, S.~Choi, Y.~W. Teh.
+\newblock Set transformer: a framework for attention-based permutation-invariant neural
+networks.
+\newblock \emph{ICML}, 2019. arXiv:1810.00825.
+
+\bibitem{jaegle2021perceiver}
+A.~Jaegle et al.
+\newblock Perceiver: general perception with iterative attention.
+\newblock \emph{ICML}, 2021. arXiv:2103.03206.
+
+\bibitem{bronstein2021geometric}
+M.~M. Bronstein, J.~Bruna, T.~Cohen, P.~Veli\v{c}kovi\'c.
+\newblock Geometric deep learning: grids, groups, graphs, geodesics, and gauges.
+\newblock \emph{arXiv:2104.13478}, 2021.
+
+\end{thebibliography}
+
+\end{document}
