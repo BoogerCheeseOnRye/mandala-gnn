@@ -994,11 +994,18 @@ the step budget: at 1200 steps both seeds train, and two seeds give `geom`
 floor of 0.953, with the over-crease hole tied with the floor (0.710 +- 0.002 vs
 0.717). See `docs/results.md`, "Third pass".
 
-**The control that decides the SecMesh question is still missing.** Distance-only
-edge features is a SchNet-style baseline, but a generic GNN with relative
-displacement features (`r_ij` in three numbers, EGNN-style) is the one that would
-separate "invariant mesh features are special" from "any geometric encoding works".
-Until that arm exists, the transfer claim is unproven in the direction that matters. See `docs/results.md` for the
+**The control ran, and it wins.** `relpos`, relative displacement in world
+coordinates, reaches hole r 1.000 / interp 0.999 on the fold where `geom` gets 0.710 /
+0.996 and the floor is 0.717. Read carefully that is a statement about the *task*, not
+the features: the target is a function of position, and an equivariant model can
+integrate displacement into position and evaluate it. For a mesh surrogate the lesson
+is to use coordinates unless invariance across unseen rigid transforms is the actual
+requirement -- and that requirement has not been tested here.
+
+**The invariance claim is also not yet true.** A rotation check shows the `geom` frame
+changes features by 2.0 under a rigid transform; the frame is world-anchored, and two
+attempts at a covariant version failed (see `docs/results.md`, "Known defect"). Assert
+covariance in the smoke test before building further on the angular features. See `docs/results.md` for the
 three bugs that came before the number. The paragraph below is what it replaced, kept
 so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from

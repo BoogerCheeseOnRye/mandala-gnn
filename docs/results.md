@@ -818,3 +818,62 @@ The lesson worth keeping: the retraction two sections up was right about the 600
 number and wrong about the cause. Unexplained seed variance inside a single training
 budget is usually budget, not noise, and the cheapest test is doubling the steps
 before believing anything about initialisation.
+
+## The control that decides it: coordinates win, 2026-11-30
+
+The missing arm from the section above now exists: `relpos`, an EGNN-style control
+carrying the relative displacement `x_j - x_i` in world coordinates plus the scaled
+distance, in the same 14-slot budget and with the same gate and parameter count
+(220,529). Folded sheet, `beta 12`, 1200 steps, seed 0:
+
+| arm | hole r | interp r |
+|---|---|---|
+| `relpos` (relative displacement, EGNN-style) | **1.000** | **0.999** |
+| `geom` (tangent azimuth + normals + dihedral) | 0.710 | 0.996 |
+| `plain` (distance only) | -0.160 | -0.010 |
+| neighbour-mean floor | 0.717 | 0.953 |
+
+`relpos` solves the crease-straddling hole outright -- 1.000 by two seeds' worth of
+margin, where `geom` ties with a one-hop average and `plain` is nowhere.
+
+**That is not a win for the mesh features, it is a warning about the task.** The
+target is a harmonic field, i.e. a function of *position on the surface*. A model
+whose edges carry displacement vectors can integrate them along the graph and
+recover its own absolute position, so it can evaluate the field directly. The
+`geom` arm deliberately throws that direction away and must infer the field from
+neighbouring *values*, which is a strictly harder problem. So this benchmark
+measures "does the model carry coordinates", and it cannot separate "invariant
+features are good" from "coordinates solve position-dependent fields".
+
+Which is the honest design lesson for a mesh surrogate, and it cuts against the
+intuition the drawings suggest: for a field that is a function of position, use a
+coordinate-carrying (equivariant) GNN. Invariance only pays where the answer must
+be the same after a rigid transform the model has never seen -- a test this repo has
+not run. Seed 1 for `relpos` is not yet in, so treat 1.000 as one run.
+
+## Known defect: the frame was never invariant, 2026-11-30
+
+Checking the claim in the code -- "the frame is built from the normal alone, so a
+global rotation does not change the features" -- against a rotated copy of the same
+mesh gives a maximum feature change of **2.0** on a cos/sin pair. The claim was
+false: the frame is `cross(normal, world_axis)`, which rotates with the *world*, not
+with the mesh.
+
+Two attempts to fix it both failed, and both are worth recording:
+
+1. **A reference neighbour.** Build `t1` from the offset to the lowest-indexed
+   neighbour, which is topology-derived and rotates with the mesh. It did not work:
+   the neighbour index came from `scatter_reduce_(reduce="amin", include_self=True)`
+   seeded with `-1`, and no index is smaller than `-1`, so every vertex took the
+   fallback path and the frame was world-anchored again.
+2. **The most prominent neighbour.** With the sentinel fixed, the frame still was
+   not covariant (0.40, then 1.96 when the reference was chosen by largest in-plane
+   offset). The cause is not yet isolated; the current suspect is ties / float
+   ordering in the selection, but that is a guess and it is not tested.
+
+So the `geom` arm is **frame-dependent by construction** in every number reported
+here, and the code now says so where the frame is built. That does not invalidate the
+comparisons -- all arms saw the same meshes, and no mesh in these runs is rotated
+relative to another -- but it does mean "invariant mesh features" is not yet a thing
+this repo can claim to have tested. The next attempt should assert covariance as a
+unit test before any run, which is exactly what the smoke test did not do.

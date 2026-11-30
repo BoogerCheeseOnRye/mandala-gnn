@@ -205,9 +205,19 @@ def edge_features(pos: torch.Tensor, nrm: torch.Tensor, edge_index: torch.Tensor
         return torch.cat([rbf, torch.zeros((r.shape[0], extra))], -1)
 
     dhat = d / r.clamp(min=1e-9)
+    if arm == "relpos":
+        # the control that matters: a generic GNN's relative displacement, in
+        # world coordinates (EGNN-style, equivariant rather than invariant). Same
+        # slot budget as `geom`, so a win here would mean the invariant mesh
+        # features are not special.
+        rel = torch.cat([dhat, (r / med - 1.0)], -1)                  # 4 slots
+        pad = torch.zeros((rel.shape[0], extra - rel.shape[1]))
+        return torch.cat([rbf, rel, pad], -1)
     ni, nj = nrm[src], nrm[dst]
-    # tangent frame at the source vertex, built from its normal alone, so a
-    # global rotation of the mesh does not change the features
+    # NOTE: this frame is anchored to a *world* axis, so the azimuth harmonics are
+    # NOT rotation invariant -- measured change of 2.0 under a rigid transform.
+    # Two attempts at a covariant frame failed (see docs/results.md, "Known
+    # defect"); this is the version every reported number was produced with.
     ref = torch.where(ni[:, 2:3].abs() < 0.9,
                       torch.tensor([0.0, 0.0, 1.0]), torch.tensor([1.0, 0.0, 0.0]))
     t1 = torch.cross(ni, ref.expand_as(ni), dim=-1)
@@ -264,7 +274,12 @@ def run(shape: str, arm: str, args) -> dict:
         # straddle the crease, or the patch is ordinary interpolation again
         hole_centre = int(pos.norm(dim=-1).argmin())
     hole = held_out_ball(pos, (i, j), args.hole, centre=hole_centre)
-    feats = "plain" if arm.startswith("plain") else "geom"
+    if arm.startswith("plain"):
+        feats = "plain"
+    elif arm.startswith("relpos"):
+        feats = "relpos"
+    else:
+        feats = "geom"
     gate = not arm.endswith("nogate")
     feat = edge_features(pos, nrm, edge_index, feats)
     g = Graph(x=torch.zeros(pos.shape[0], 2), pos=pos, edge_index=edge_index)
@@ -341,8 +356,8 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--shape", default="ico", choices=sorted(SHAPES))
     p.add_argument("--arm", default="both",
-                   choices=["geom", "plain", "geom_nogate", "plain_nogate",
-                            "both", "all"])
+                   choices=["geom", "plain", "relpos", "geom_nogate",
+                            "plain_nogate", "relpos_nogate", "both", "all"])
     # 600 steps does not converge on the folded surface (one seed collapses to the
     # mean); 1200 reproduces at +-0.002 across seeds. Do not lower this to save time.
     p.add_argument("--steps", type=int, default=1200)
@@ -372,7 +387,8 @@ def main() -> None:
     if a.arm == "both":
         arms = ["geom", "plain"]
     elif a.arm == "all":
-        arms = ["geom", "plain", "geom_nogate", "plain_nogate"]
+        arms = ["geom", "plain", "relpos", "geom_nogate", "plain_nogate",
+                "relpos_nogate"]
     else:
         arms = [a.arm]
     rows = {}

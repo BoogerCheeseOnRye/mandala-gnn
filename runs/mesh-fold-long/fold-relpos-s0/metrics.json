@@ -1,0 +1,45 @@
+{
+  "config": {
+    "shape": "fold",
+    "arm": "relpos",
+    "steps": 1200,
+    "seeds": 1,
+    "seed_start": 0,
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "dropout": 0.1,
+    "level": 2,
+    "k": 8,
+    "alpha": 40.0,
+    "hole": 0.2,
+    "beta": 12.0,
+    "fold_angle": 90.0,
+    "mask_ratio": 0.2,
+    "lr": 0.003,
+    "threads": 2,
+    "out": "runs/mesh-fold-long",
+    "seed": 0
+  },
+  "metrics": {
+    "hole_corr": 0.9997532963752747,
+    "hole_mse": 0.0005314128356985748,
+    "interp_corr": 0.9989659190177917,
+    "interp_mse": 0.002570102456957102,
+    "floor_hole_corr": 0.716743528842926,
+    "floor_interp_corr": 0.9530089497566223,
+    "gate_mean": 0.3487774133682251,
+    "params": 220529,
+    "nodes": 289,
+    "edges": 2422,
+    "hole_nodes": 61
+  },
+  "history": [
+    1.0366684198379517,
+    0.003516077296808362,
+    0.0034767540637403727,
+    0.002673202659934759,
+    0.0034013097174465656
+  ]
+}
