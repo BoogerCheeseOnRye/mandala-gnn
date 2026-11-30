@@ -659,3 +659,35 @@ Both halves survive, and the second one gets sharper:
   statement about how fast they get there. `hex` and `rewired` differ in the same
   way the loop variants did, and for the same reason: both are just inductive
   bias, and this task converges the bias away.
+
+## What survives 1600 steps, 2026-11-30
+
+Three ablations had been run only at the 400-step demo budget: the lattice (solved
+above), the angular harmonic bias, and the learned edge gate. The first one
+evaporated at 1600 steps, so the other two were re-run there -- same drawing, same
+harness, two seeds (`runs/long-abl`):
+
+| variant | wedge r | wedge MSE | val MSE |
+|---|---|---|---|
+| full model (`hex`) | **0.985 +- 0.001** | **0.00041** | **0.00099** |
+| `--harmonics 0` | 0.912 +- 0.037 | 0.00287 | 0.00951 |
+| `--no-edge-gate` | 0.419 +- 0.126 | 0.01105 | 0.05325 |
+
+These do not evaporate. Both are ceiling effects: 7x and 54x the validation error
+of the full model, and the gate alone costs 0.57 r. So the repo's honest summary at
+the end of this thread is a three-way split, and it is the most useful sentence in
+the project:
+
+* **The sketch's geometry does not matter.** Honeycomb, random rewiring, grid (disc
+  patches): level at convergence. Any connected graph of the right size will do.
+* **The geometry in the edge features matters enormously.** RBF distance + angular
+  harmonics + a learned gate is where the model's capability lives: remove the
+  harmonics and validation error is 7x worse, remove the gate and it is 54x worse.
+* **The loop does not matter.** Depth through weight sharing buys convergence
+  speed, nothing at convergence.
+
+Which points away from the drawings and at the thing the architecture is actually
+good at: geometric message passing on a graph whose edges carry honest geometry.
+A real mesh has exactly that -- edge length, dihedral angle, curvature -- and none
+of the sketch's convenient 2D sampling. The next section is the experiment that
+would test whether the bias transfers, and it is not built yet.

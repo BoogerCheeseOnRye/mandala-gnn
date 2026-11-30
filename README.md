@@ -90,6 +90,12 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
 * Edges are worth 6× on the wedge (0.73 → 0.90) and the pyramid another 4-5
   points over a flat stack. Remove the angular harmonic bias and the run
   collapses to 0.24; remove the edge gate, 0.08.
+* **The architecture, unlike the lattice, survives a longer budget.** At 1600 steps
+  the full model is 0.985 ± 0.001; `--harmonics 0` is 0.912 with **7×** the
+  validation error, and `--no-edge-gate` is 0.419 with **54×**. Those are ceilings,
+  not head starts. So what this repo has to offer with confidence is the
+  **geometry-aware message passing** — RBF distance, angular harmonics, learned
+  gate — and not the drawings' lattices.
 * The *specific* lattice does not earn its keep: random edges on the same 203
   positions land within 2 points of the honeycomb.
 * **At four times the budget that becomes exact.** Same drawing, 1600 steps

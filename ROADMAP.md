@@ -966,3 +966,33 @@ that one is a ceiling difference rather than a speed difference.
 Which settles how the lattice tables should be read anywhere in this repo: they rank
 convergence speed. `scripts/reproduce.sh` has the 1600-step command if a lane ever
 needs the other number.
+
+## What is worth porting, 2026-11-30
+
+Three long-budget checks split the project cleanly:
+
+| claim | @400 | @1600 | verdict |
+|---|---|---|---|
+| honeycomb beats random rewiring | +0.018 | +0.000 | no |
+| loop 2 beats one pass | +0.026 | +0.001 | no |
+| angular harmonics needed | collapses | -0.073 r, 7x val | **yes** |
+| edge gate needed | collapses | -0.57 r, 54x val | **yes** |
+
+So the transferable asset is not a lattice and not a loop: it is **geometric edge
+features plus a learned gate** in radial attention. That is the part that behaves
+like capability rather than bias.
+
+**The experiment that would test the transfer, not built.** A real mesh graph:
+vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from
+kNN, and edge features taken from the mesh itself -- length, dihedral angle,
+normal agreement -- instead of the drawing's RBF-plus-harmonics. Target: a smooth
+scalar field on the vertices with a geodesic patch held out, which is the mesh
+version of the wedge. Two arms, same parameter count: geometric edge features and a
+gate (the candidate) against length-only features and no gate (a generic GNN).
+If the candidate wins by the margin the sketch shows, the architecture has earned a
+place in a real pipeline; if it ties, then the sketch results were about the
+drawings and the honest answer is that this repo is a drawings repo.
+
+For a mesh optimisation setting the interesting version of that field is not a
+decoration but a solver intermediate -- a residual or a step direction -- because
+that is where a surrogate has to beat simply running more iterations.
