@@ -166,9 +166,16 @@ def recon_example(drawing: str, mesh: str = "hex", size: int = IMAGE,
                   win: int = WIN, grid: int = GRID, n_sectors: int = 8,
                   val_sector: int = 0, mask_ratio: float = 0.2,
                   seed: int = 0, rotate_deg: float = 0.0,
-                  edge_drop: float = 0.0, circle: bool = False) -> ReconExample:
+                  edge_drop: float = 0.0, circle: bool = False,
+                  drop_edges: bool = False) -> ReconExample:
     img = load_gray(drawing, size)
     m = build_mesh(mesh, size=size)
+    if drop_edges:
+        # the honest no-graph control: the same nodes, the same patches, no edges.
+        # `--mesh none` is a grid with its edges removed, i.e. a different node set,
+        # which confounds "no graph" with "different lattice".
+        m = Mesh(m.pos_px, m.pos, torch.zeros((2, 0), dtype=torch.long),
+                 torch.zeros(0, dtype=torch.long))
     if rotate_deg:
         img = rotate(img, rotate_deg)
         m.pos_px = rotate_pos(m.pos_px, size, rotate_deg)

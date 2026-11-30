@@ -55,8 +55,13 @@ It is one drawing and one seed-count away from being a result, which is what bra
    (2 seeds). The 400-step gap was convergence speed for the third time in this repo.
    The surviving claim is "geometric edges buy 0.164 of symmetry extrapolation at
    convergence", not "they are what makes it possible". Lattice shape is still nothing.
-3. **A3**: the star mandala on the rings lattice, same protocol. Replication on a second
-   drawing is what turns a number into a claim.
+3. **A3 (done, and it caught a bad control)**: `--mesh none` was a grid with edges
+   removed, i.e. a different node set -- it confounded "no graph" with "different
+   lattice". Added `--drop-edges` (same nodes, no edges). Corrected, 1600 steps:
+   honeycomb 0.9871 +- 0.0007 vs 0.5378 +- 0.0006 (gap 0.449, 340x the spread); star
+   mandala on rings 0.9987 vs 0.683 (gap 0.316). The claim replicates, and the matched
+   control makes it stronger. The rings is a replication of direction, not magnitude
+   (61 nodes, a 7-cell sector, 0.59-0.78 spread on the control arm).
 4. **A4**: a 1/4 sector instead of 1/8, base arm only. Where does extrapolation break?
    This is the difficulty curve.
 - **Promotion rule**: claim it only if the gap exceeds 3x the pooled sd at 1600 steps on

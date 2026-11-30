@@ -1120,3 +1120,33 @@ the seed spread**, and random rewiring lands within 0.006 of the honeycomb.
 That last number is the familiar conclusion arriving from a new direction: what matters is
 that the graph carries geometric edges at all, not the lattice's shape. The honeycomb's
 specific geometry was never the asset; the edge features were.
+
+## The no-graph control was wrong, and fixing it strengthens the claim, 2026-11-30
+
+`--mesh none` is `empty_mesh`: a **grid** with its edges stripped. On the honeycomb that is
+203 nodes against 196 (close enough to look matched), but on the rings drawing it is 61
+nodes against 196. So every "no edges" number in this repo confounds *no graph* with *a
+different node set*, and the confound cut both ways: it made the effect look small on the
+honeycomb (0.823) and enormous on the rings (0.52).
+
+`--drop-edges` is the honest control: keep the chosen lattice, its nodes and its patches,
+delete the edges. Added in `mandalanet/data.py`, 1600 steps, dim 64:
+
+| drawing / lattice | edges | **same nodes, no edges** | gap |
+|---|---|---|---|
+| honeycomb, 203 nodes | **0.9871 +- 0.0007** (3 seeds) | **0.5378 +- 0.0006** (2 seeds) | **0.449** |
+| star mandala, rings, 61 nodes | **0.9987** (2 seeds) | **0.6826** (0.776 / 0.590) | **0.316** |
+
+Both numbers are held-out-sector correlation. On the honeycomb the arm-to-arm gap is 340x
+the pooled seed spread, and the correction **makes the effect larger, not smaller**: the
+matched control is a harsher ablation than the mismatched one, because a grid at 196 nodes
+is a better stand-in for a 203-node honeycomb than nothing at all.
+
+**So the claim replicates on a second drawing**: remove the graph, keep the nodes, and
+sector extrapolation falls by 0.45 (honeycomb) and 0.32 (rings). It also reframes the
+earlier 400-step story -- the no-edges arm is not "incapable of symmetry", it is worse at
+it by a large and consistent margin at convergence.
+
+A note on the honest precision: the rings no-edges arm is noisy (0.590 to 0.776 across two
+seeds) because 61 nodes give a 7-cell sector. It never approaches the base arm, but the
+rings is a replication of the *direction*, not of the magnitude.
