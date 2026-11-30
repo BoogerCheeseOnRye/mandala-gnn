@@ -310,6 +310,14 @@ def run(shape: str, arm: str, args) -> dict:
     history = []
     for step in range(args.steps):
         # random gaps inside the observed region; the hole is never supervised
+        if args.augment_rotate:
+            # a fresh rigid rotation each step; topology and the scalar field are
+            # unchanged by it, so only the features move
+            q, _ = torch.linalg.qr(torch.randn(3, 3, generator=gen))
+            q = q * torch.sign(torch.det(q))
+            feat_step = edge_features(pos @ q.T, nrm @ q.T, edge_index, feats)
+        else:
+            feat_step = feat
         keep = torch.rand(n, generator=gen) > args.mask_ratio
         # supervise the gaps, never the values the model was handed: the loss
         # and the input must not be the same set, or the run learns to copy
@@ -317,7 +325,7 @@ def run(shape: str, arm: str, args) -> dict:
         given = keep & ~hole
         x = torch.stack([torch.where(given, y, torch.zeros_like(y)),
                          given.float()], -1)
-        out = model(g.with_x(x), feat)
+        out = model(g.with_x(x), feat_step)
         loss = masked_mse(out["node_pred"], y[:, None].expand(-1, 1), gap[:, None])
         loss = loss + 1e-4 * out["gate_mean"]
         opt.zero_grad()
@@ -408,6 +416,10 @@ def main() -> None:
     # to the mean; 40 is smooth enough to train and still a real solve
     p.add_argument("--alpha", type=float, default=40.0)
     p.add_argument("--hole", type=float, default=0.2)
+    p.add_argument("--augment-rotate", action="store_true",
+                   help="rotate the mesh rigidly every training step, so a "
+                        "coordinate-carrying arm is trained on the pose distribution "
+                        "it will be evaluated in")
     p.add_argument("--beta", type=float, default=0.0,
                    help="crease barrier strength; nonzero needs a shape with normals")
     p.add_argument("--fold-angle", type=float, default=90.0)

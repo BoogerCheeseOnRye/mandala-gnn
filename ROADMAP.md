@@ -1017,6 +1017,14 @@ trade-off in one line: **invariants buy pose robustness, coordinates buy positio
 The obvious next architecture -- invariants for the field plus relative displacement
 for the position -- is not built.
 
+**Augmentation was tried and is invalid here.** Rotating the mesh every training step
+collapses `relpos` (interp 0.999 -> -0.674). The target barely moves under the same
+rotation (0.26, not the 0.0 this file first claimed -- kNN ties reorder) while the
+coordinate features move 1.80, so augmentation teaches the model that its main cue is
+noise. The mechanism is suggestive rather than established. So `relpos`'s 1.000 was partly a fixed-pose shortcut. The next two experiments
+are (a) `inv` with more depth to attack the crease hole, and (b) a target that really
+does transform with the pose, where augmentation is legitimate.
+
 **The old claim to test, kept for the record:** Make the frame covariant, assert `drift < 1e-5` in
 the smoke test, then re-run this table: if `geom` holds ~0.999 under rotation while
 `relpos` loses 0.28, invariance is demonstrated and it is the SecMesh argument (a

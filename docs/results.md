@@ -955,3 +955,56 @@ position), and it is not built.
 Open: seed 1 for `relpos` and `geom`, a second surface, and the crease hole for `inv`
 with a deeper stack. One seed per arm is enough to see a 0.28 gap and not enough to
 publish one.
+
+## Rotation augmentation makes it worse, and says why, 2026-11-30
+
+The obvious fix for `relpos` losing 28 % under an unseen rotation is to train on
+rotations. Tried: a fresh rigid rotation every step (`--augment-rotate`), folded
+sheet, `beta 12`, 1200 steps, seed 0.
+
+| training | hole r | interp r | rotated interp r |
+|---|---|---|---|
+| `relpos`, no augmentation | 1.000 | 0.999 | 0.723 |
+| `relpos`, rotated every step | **-0.640** | **-0.674** | -0.295 |
+
+It collapses, and the reason is a property of the task rather than a bug:
+
+* the target is solved on the graph, and a rigid rotation nearly preserves it: kNN
+  tie-breaking reorders neighbours, so the edge set changes slightly and the target
+  moves by **0.26** of its range. (This section first said 0.0 and was wrong -- see the
+  correction note below.)
+* the features move much more than that -- drift 1.80 -- because they carry the
+  rotated coordinates.
+
+So augmentation teaches the model that the coordinate cue is noise, which it is: the
+field does not rotate with the mesh, so after a rotation the same node has different
+coordinates and the same value. The model responds by collapsing to the mean.
+
+**Which is evidence about `relpos`'s 1.000, though less than a proof.** In a fixed-pose
+dataset the field's values line up with absolute position, and a coordinate-carrying
+model can use that alignment without learning the field. It scores 1.000 in
+distribution and 0.723 when the pose changes. That is *consistent with* a pose-specific
+shortcut; it is not proof of one, because the pose change also perturbs the graph
+(target drift 0.26) and the collapse under augmentation has more than one candidate
+cause. What is established is the practical fact: the coordinate arm's advantage does
+not survive an unseen pose, and its in-distribution number overstates it.
+
+Consequences, in order of importance:
+
+1. **Do not augment rotation for a pose-invariant target.** It destroys the only cue a
+   coordinate model has and it tells you nothing about the architecture.
+2. **`inv` is the honest arm for this task** -- 0.988, pose-stable, no shortcut -- and
+   its weakness (0.310 on the crease hole) is a depth problem, not a feature problem:
+   invariants can only resolve the hole by propagating across it.
+3. **If the target really is position-dependent** (a residual on a posed mesh, which is
+   the SecMesh case), then the target rotates with the mesh, augmentation becomes
+   valid, and the coordinate arm should keep its score. That experiment needs a target
+   that transforms with the pose, and the harmonic field is not one.
+
+**Correction.** An earlier version of this section stated that the harmonic target is
+exactly rotation invariant, with "target drift 0.0". That was written before it was
+measured and it is false: `knn_edges` breaks distance ties differently after a
+rotation, the edge set shifts, and the target moves by 0.26. The collapse under
+augmentation is reproducible and the numbers in the table are exact; the causal
+explanation is weaker than the first draft suggested, and none of the conclusions above
+rest on the wrong 0.0.
