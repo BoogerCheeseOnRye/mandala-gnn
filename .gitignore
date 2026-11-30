@@ -17,3 +17,4 @@ runs/code-*/*.png
 runs/**/*.npz
 .scratch/
 runs/**/*.mp4
+paper/preview-*.png

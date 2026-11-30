@@ -20,9 +20,15 @@ import matplotlib.pyplot as plt
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paper", "fig")
 plt.rcParams.update({
-    "figure.dpi": 200, "font.size": 8, "axes.spines.top": False,
-    "axes.spines.right": False, "axes.grid": True, "grid.alpha": 0.25,
+    "figure.dpi": 220, "font.size": 8, "axes.spines.top": False,
+    "axes.spines.right": False, "axes.grid": True, "grid.alpha": 0.22,
     "grid.linewidth": 0.5, "legend.frameon": False,
+    # a paper figure: serif to match the body, and no title inside the image --
+    # LaTeX sets the caption, an in-figure title is duplicated text
+    "font.family": "serif",
+    "font.serif": ["DejaVu Serif", "Times New Roman", "Nimbus Roman"],
+    "mathtext.fontset": "dejavuserif",
+    "axes.titlesize": 8,
 })
 INK, ALT, GREY = "#1b1e26", "#b4472a", "#8a8f9c"
 
@@ -59,7 +65,6 @@ def panel_hole():
     ax.set_ylabel("held-out sector $r$")
     ax.set_ylim(-0.05, 1.05)
     ax.legend(loc="lower left")
-    ax.set_title("the graph's worth grows with the hole", fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "hole.pdf"))
     fig.savefig(os.path.join(OUT, "hole.png"))
@@ -89,7 +94,6 @@ def panel_graph_kind():
     ax.set_yticklabels(labels)
     ax.set_xlim(0, 1.22)
     ax.set_xlabel("held-out sector $r$ at 1600 steps")
-    ax.set_title("shape is nothing, existence is everything", fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "graphkind.pdf"))
     fig.savefig(os.path.join(OUT, "graphkind.png"))
@@ -122,7 +126,6 @@ def panel_transfer():
     ax.set_xlabel("optimisation steps")
     ax.set_ylabel("sector $r$ on unseen drawings")
     ax.set_ylim(0.4, 1.02)
-    ax.set_title("transfer improves, but logarithmically", fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "transfer.pdf"))
     fig.savefig(os.path.join(OUT, "transfer.png"))

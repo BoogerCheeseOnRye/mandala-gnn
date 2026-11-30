@@ -1,6 +1,6 @@
 # mandala-gnn
 
-**Paper (PDF):** [paper/main.pdf](paper/main.pdf) — source in [paper/](paper/), every figure generated from `runs/`  
+**Paper:** [arXiv-style page](https://boogercheeseonrye.github.io/mandala-gnn/arxiv.html) · [PDF](paper/main.pdf) — source in [paper/](paper/), every figure generated from `runs/`  
 **Project page:** https://boogercheeseonrye.github.io/mandala-gnn/  
 **Paper:** https://boogercheeseonrye.github.io/mandala-gnn/paper.html  
 **Weights:** https://huggingface.co/BoogerCheeseOnRye/mandala-gnn  
