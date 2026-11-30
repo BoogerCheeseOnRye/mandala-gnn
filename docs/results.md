@@ -508,3 +508,37 @@ on its own.
 **Verdict: 3D is parked.** Two drawings, one null and one sliver of a positive,
 at 405k parameters on 60-300 node graphs. `rings3d` and `hex3d` stay in the mesh
 registry as documented controls, and no film was made for any 3D variant.
+
+## The loop, three probes, 2026-11-29
+
+The loop earned +0.040 r on this drawing, so the next question was *why*. Three
+switches answer it, all in one harness: honeycomb, 400 steps, two seeds,
+`--threads 2`, `runs/loop-probe`.
+
+| variant | wedge r | wedge MSE | val MSE |
+|---|---|---|---|
+| loop 1 | 0.921 +- 0.007 | 0.00226 | 0.00187 |
+| loop 2 | **0.947 +- 0.009** | **0.00158** | 0.00290 |
+| loop 2 + deep supervision (`--loop-supervise`) | 0.936 +- 0.006 | 0.00170 | **0.00177** |
+| loop 2 + stop-gradient (`--loop-stopgrad`) | 0.909 +- 0.003 | 0.00247 | 0.00166 |
+| loop 2 at `--depth 1` (no pooling) | 0.901 +- 0.007 | 0.00262 | 0.00186 |
+
+1. **The gain replicates**: +0.026 r here, +0.040 in the earlier harness. Same
+   sign, similar size. Absolute values move ~0.02 between harnesses (a different
+   thread count changes the float reduction order), so only compare within one.
+2. **Most of it is gradient flow, not the extra read.** Cut the path between
+   passes and the gain collapses to 0.909, i.e. below one pass (0.921). The
+   second pass is buying credit assignment through depth, which a deeper unshared
+   stack would also buy. `depth` vs `loop` is therefore the honest comparison,
+   not `loop` vs nothing.
+3. **The pyramid is required.** Looping a depth-1 stack is 0.901: the gain needs
+   the pooling round trip, not just more blocks.
+4. **Deep supervision is the configuration that wins.** 0.936 with `val_mse`
+   0.00177 removes the loop's in-distribution cost (0.00290) while keeping almost
+   all of its wedge gain, and it beats one pass on *both* axes (0.921 / 0.00187).
+   Defaults stay `loop=1` so existing checkpoints and published numbers keep their
+   meaning; `--loop 2 --loop-supervise` is the configuration to use.
+
+Still open, and cheap: deep supervision *with* a stop-gradient. If supervision
+recovers the gain when the path is cut, the loop really is producing a sequence of
+answers; if it does not, the gain was depth in disguise.

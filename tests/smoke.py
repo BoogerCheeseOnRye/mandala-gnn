@@ -309,6 +309,17 @@ def main() -> None:
     assert _coarse[0].num_nodes < _sh.pos.shape[0]
     print("ok: 3D pos, 3D pooling, and hex3d keeps hex's sampling points")
 
+    # loop switches: stop-gradient cuts the graph between passes, supervision
+    # adds a loss on the earlier ones. Both must run end to end.
+    _ms = _build(Config(loop=2, loop_stopgrad=True), 17, 16)
+    assert _ms.stopgrad is True
+    _ms.train()
+    _o = _ms(_wm(_e, _e.wedge_mask))
+    _loss = _o["node_pred"].pow(2).mean() + _o["loops"][0]["node"].pow(2).mean()
+    _loss.backward()
+    assert all(p.grad is None or torch.isfinite(p.grad).all() for p in _ms.parameters())
+    print("ok: loop flags (stop-gradient, supervision) run end to end")
+
     print("\nall smoke tests passed")
 
 

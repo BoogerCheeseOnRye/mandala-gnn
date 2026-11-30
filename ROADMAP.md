@@ -781,17 +781,29 @@ What that licenses and what it does not:
   disappears where the head is already at the ceiling, so the effect tracks
   graph size against parameter count, not depth as such.
 
-Three experiments decide whether it is a knob or a result:
+Three experiments decided it, and ran (2026-11-29, `runs/loop-probe`, honeycomb,
+two seeds, one harness):
 
-1. **Deep supervision** — put the recon loss on every pass, not just the last.
-   If pass 1 is trained to be good rather than only useful, the monotone
-   0.701 → 0.930 inside one model becomes a real sequence of answers.
-2. **Loop the finest level only** (two blocks, not the whole pyramid). Cheaper,
-   and it separates "more depth" from "more pooling round trips".
-3. **Stop-gradient on the fed-back state.** If the gain survives, it is the
-   extra read; if it collapses, the gain was gradient flow through depth, which
-   a deeper (non-shared) stack would also buy — and then the honest comparison
-   is `depth` vs `loop`, not `loop` vs nothing.
+| variant | wedge r | val MSE |
+|---|---|---|
+| loop 1 | 0.921 +- 0.007 | 0.00187 |
+| loop 2 | 0.947 +- 0.009 | 0.00290 |
+| loop 2 + deep supervision | 0.936 +- 0.006 | 0.00177 |
+| loop 2 + stop-gradient | 0.909 +- 0.003 | 0.00166 |
+| loop 2 at depth 1 | 0.901 +- 0.007 | 0.00186 |
+
+* **Deep supervision** keeps almost all of the wedge gain and removes the
+  in-distribution cost: `--loop 2 --loop-supervise` beats one pass on both axes.
+  This is the configuration worth using.
+* **A stop-gradient** drops the gain below one pass, so most of it is gradient
+  flow through depth rather than a second read. That makes `depth` vs `loop` the
+  honest comparison.
+* **Depth 1** (no pooling) also drops it, so the pyramid is not incidental.
+
+One probe is still cheap and unanswered: **deep supervision with the
+stop-gradient**. If supervision recovers the gain with the path cut, the loop is
+producing a real sequence of answers and the roadmap keeps it as an architecture
+choice; if not, it is depth in disguise and the honest write-up says so.
 
 ## 3D: centre-out shells (planned)
 

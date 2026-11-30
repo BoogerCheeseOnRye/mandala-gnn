@@ -19,7 +19,7 @@ class MandalaNet(nn.Module):
                  harmonics: int = 4, rbf_bins: int = 8, edge_types: int = 3,
                  dropout: float = 0.05, cell: float = 0.125,
                  use_edge_gate: bool = True, mlp_ratio: float = 2.0,
-                 loop: int = 1):
+                 loop: int = 1, stopgrad: bool = False):
         super().__init__()
         self.geom = EdgeGeometry(rbf_bins, harmonics, edge_types)
         self.inp = nn.Sequential(nn.Linear(in_dim, dim), nn.GELU(), nn.Linear(dim, dim))
@@ -39,6 +39,9 @@ class MandalaNet(nn.Module):
         # states. loop=1 is the original model; >1 is a weight-shared circuit
         # that re-reads its own output, so parameter count does not grow.
         self.loop = max(1, int(loop))
+        # stop_grad: cut the path between passes, so a gain can only be the
+        # extra read and not gradient flow through the loop
+        self.stopgrad = bool(stopgrad)
 
     def forward(self, g: Graph) -> dict:
         h = self.drop(self.inp(g.x))
@@ -49,7 +52,8 @@ class MandalaNet(nn.Module):
         out = self.pyramid(g, h)
         loops.append(out)
         for _ in range(self.loop - 1):
-            out = self.pyramid(g, out["node"])
+            feed = out["node"].detach() if self.stopgrad else out["node"]
+            out = self.pyramid(g, feed)
             loops.append(out)
         out["loops"] = loops
         out["loop_count"] = self.loop

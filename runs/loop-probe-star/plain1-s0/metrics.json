@@ -1,0 +1,84 @@
+{
+  "config": {
+    "drawing": "drawings/star-mandala.jpg",
+    "mesh": "hex",
+    "task": "recon",
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "harmonics": 4,
+    "rbf_bins": 8,
+    "cell": 0.125,
+    "dropout": 0.1,
+    "edge_gate": true,
+    "round_patches": false,
+    "mask_ratio": 0.2,
+    "n_sectors": 8,
+    "val_sector": 0,
+    "sparsity": 0.001,
+    "lr": 0.003,
+    "weight_decay": 0.005,
+    "steps": 400,
+    "loop": 1,
+    "loop_supervise": false,
+    "loop_stopgrad": false,
+    "seed": 0,
+    "out": "runs/loop-probe/plain1-s0",
+    "threads": 2
+  },
+  "metrics": {
+    "train_mse": 0.013827944174408913,
+    "val_mse": 0.014234663918614388,
+    "wedge_mse": 0.005947749596089125,
+    "val_corr": 0.5244435667991638,
+    "wedge_corr": 0.5643835067749023,
+    "mean_baseline_val_mse": 0.020912889391183853,
+    "mean_baseline_wedge_mse": 0.02912362851202488,
+    "gate_mean": 0.30611804127693176,
+    "level_weights": [
+      0.3333,
+      0.3333,
+      0.3333
+    ],
+    "depth_used": 3,
+    "params": 405342,
+    "nodes": 203,
+    "edges": 2092,
+    "seconds": 26.1
+  },
+  "history": [
+    [
+      0,
+      0.5554352402687073
+    ],
+    [
+      50,
+      0.019743047654628754
+    ],
+    [
+      100,
+      0.01247051265090704
+    ],
+    [
+      150,
+      0.011538133025169373
+    ],
+    [
+      200,
+      0.014326587319374084
+    ],
+    [
+      250,
+      0.012374671176075935
+    ],
+    [
+      300,
+      0.009040969423949718
+    ],
+    [
+      350,
+      0.01070447638630867
+    ]
+  ]
+}

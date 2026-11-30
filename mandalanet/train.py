@@ -47,6 +47,8 @@ class Config:
     weight_decay: float = 5e-3
     steps: int = 400
     loop: int = 1
+    loop_supervise: bool = False
+    loop_stopgrad: bool = False
     seed: int = 0
     out: str = ""
     threads: int = 1
@@ -58,7 +60,8 @@ def build(cfg: Config, in_dim: int, out_dim: int, n_classes: int = 3) -> Mandala
                       dim=cfg.dim, depth=cfg.depth, blocks=cfg.blocks,
                       heads=cfg.heads, harmonics=cfg.harmonics,
                       rbf_bins=cfg.rbf_bins, dropout=cfg.dropout, cell=cfg.cell,
-                      use_edge_gate=cfg.edge_gate, loop=cfg.loop)
+                      use_edge_gate=cfg.edge_gate, loop=cfg.loop,
+                      stopgrad=cfg.loop_stopgrad)
 
 
 def _opt(model, cfg: Config):
@@ -86,8 +89,15 @@ def run_recon(cfg: Config, save: bool = True, save_weights: bool = True) -> dict
         perm = pool[torch.randperm(pool.numel(), generator=gen)]
         g = with_mask(ex, ex.wedge_mask.index_fill(0, perm[:k], True))
         out = model(g)
-        loss = total_loss(out, ex.target, ex.wedge_mask.index_fill(0, perm[:k], True),
-                          cfg.sparsity)["loss"]
+        hidden = ex.wedge_mask.index_fill(0, perm[:k], True)
+        loss = total_loss(out, ex.target, hidden, cfg.sparsity)["loss"]
+        if cfg.loop_supervise and len(out.get("loops", [])) > 1:
+            # every pass has to answer, not just feed the next one: the mean of
+            # the earlier passes' recon loss is added at weight 1/T
+            earlier = out["loops"][:-1]
+            aux = sum(masked_mse(model.recon_head(p["node"]), ex.target, hidden)
+                      for p in earlier) / len(earlier)
+            loss = loss + aux
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -191,6 +201,12 @@ def main() -> None:
     p.add_argument("--round-patches", action="store_true")
     p.add_argument("--mask-ratio", type=float, default=Config.mask_ratio)
     p.add_argument("--steps", type=int, default=Config.steps)
+    p.add_argument("--loop-supervise", action="store_true",
+                   default=Config.loop_supervise,
+                   help="put the recon loss on every loop pass, not just the last")
+    p.add_argument("--loop-stopgrad", action="store_true",
+                   default=Config.loop_stopgrad,
+                   help="detach the state fed back through the loop")
     p.add_argument("--loop", type=int, default=Config.loop,
                    help="weight-shared passes through the pyramid (1 = original)")
     p.add_argument("--threads", type=int, default=Config.threads)
@@ -205,7 +221,8 @@ def main() -> None:
                  rbf_bins=a.rbf_bins, cell=a.cell, dropout=a.dropout,
                  edge_gate=not a.no_edge_gate, round_patches=a.round_patches,
                  mask_ratio=a.mask_ratio,
-                 steps=a.steps, loop=a.loop, lr=a.lr, seed=a.seed, out=a.out,
+                 steps=a.steps, loop=a.loop, loop_supervise=a.loop_supervise,
+                 loop_stopgrad=a.loop_stopgrad, lr=a.lr, seed=a.seed, out=a.out,
                  threads=a.threads)
     res = (run_classify(cfg) if cfg.task == "classify"
            else run_recon(cfg, save_weights=not a.no_save_model))

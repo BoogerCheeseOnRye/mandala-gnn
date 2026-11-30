@@ -130,9 +130,18 @@ count never moves: 405,342 at every depth.
 | 3 | 0.931 ± 0.004 | 0.00184 | 0.00216 |
 
 Two passes buy +0.040 r; a third sits inside the seed spread and costs
-in-distribution accuracy. On the 25-cell diamond, already at 0.993, looping wins
+in-distribution accuracy. (These are the `--threads 1` numbers; a different
+thread count shifts absolutes by ~0.02, so compare within one harness.) On the 25-cell diamond, already at 0.993, looping wins
 nothing. Inside one `loop=3` checkpoint the refinement is monotone (pass 1/2/3 =
 0.701 / 0.885 / 0.930), because that head was trained with three passes.
+
+Three probes in one harness (`runs/loop-probe`) say where the gain comes from:
+deep supervision keeps it and removes the cost (**loop 2 + supervision: 0.936
+wedge r with `val_mse` 0.00177**, against 0.921 / 0.00187 for one pass), a
+stop-gradient drops it to 0.909, and looping a depth-1 stack gives 0.901. So the
+loop is extra depth *through the pyramid*, most of its value is gradient flow,
+and `--loop 2 --loop-supervise` is the configuration that beats a single pass on
+both axes. Defaults stay at `loop=1` so existing checkpoints keep their meaning.
 
 ### 3D lattices: tried, not adopted
 
