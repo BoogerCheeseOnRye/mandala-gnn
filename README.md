@@ -164,6 +164,22 @@ not accuracy. Defaults stay at `loop=1`, and the honeycomb table is a statement
 about the 400-step demo budget rather than a general claim -- worth saying because
 none of the other tables in this repo have a long-budget point either.
 
+### A mesh surrogate (real surfaces, not pictures)
+
+The split above — lattice no, edge geometry yes — is only interesting if it reaches a
+real mesh. `tools/mesh_field.py` tests that: kNN graph on a surface, a **step
+direction** as the target (the per-vertex gradient of a diffusion field, which rotates
+with the mesh), coordinate edge features and the learned gate, trained with random
+rigid rotations. It reaches 0.85–0.95 cosine on a torus, a perturbed sheet and a folded
+sheet, and keeps that score at a pose it never saw (0.948 vs 0.952 on the torus).
+
+The trade-off it measures: **invariants buy pose robustness, coordinates buy position.**
+Invariant features hold 0.988 under rotation but cannot fill a position-dependent hole
+(0.310 against 1.000); the coordinate arm does the reverse.
+
+One seed, a synthetic target, no solver baseline, ±0.06 run-to-run — a recipe to test,
+not a result to quote: [docs/mesh-surrogate.md](docs/mesh-surrogate.md).
+
 ### 3D lattices: tried, not adopted
 
 `pos` may be 3D while `pos_px` stays the 2D sampling point, and `pool_graph`

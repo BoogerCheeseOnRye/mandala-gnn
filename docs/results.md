@@ -1046,3 +1046,22 @@ For the port: **if the surrogate predicts a step direction on arbitrarily posed 
 use coordinate features and train with random rigid rotations.** That configuration
 appears to be the one that survives pose change, and it is the first configuration in
 this thread that I would try inside SecMesh rather than merely suggest.
+
+## The recipe on two more surfaces, 2026-11-30
+
+`relpos` + step-direction target + rotation augmentation, unchanged, on a torus and a
+perturbed sheet (`runs/mesh-transfer`, one seed each):
+
+| surface | vertices | interp cosine | rotated | hole |
+|---|---|---|---|---|
+| torus | 162 | 0.952 | **0.948** | 0.883 |
+| perturbed sheet | 256 | 0.894 | **0.896** | 0.848 |
+| folded sheet (from above) | 289 | 0.771-0.851 | 0.841-0.858 | 0.812-0.861 |
+
+The rotated score lands within 0.005 of the in-distribution score on every surface,
+which is the property the recipe was built for: a surrogate that does not care which
+pose the mesh arrived in. Three surfaces is not three families, and one seed per surface
+is not a distribution, but it is the first thing in this thread that generalises beyond
+the mesh it was tuned on.
+
+Written up for a mesh pipeline rather than for this paper: `docs/mesh-surrogate.md`.

@@ -1,0 +1,50 @@
+{
+  "config": {
+    "shape": "torus",
+    "arm": "relpos",
+    "target": "grad",
+    "steps": 1200,
+    "seeds": 1,
+    "seed_start": 0,
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "dropout": 0.1,
+    "level": 3,
+    "k": 8,
+    "alpha": 40.0,
+    "hole": 0.2,
+    "augment_rotate": true,
+    "beta": 0.0,
+    "fold_angle": 90.0,
+    "mask_ratio": 0.2,
+    "lr": 0.003,
+    "threads": 2,
+    "out": "runs/mesh-transfer",
+    "seed": 0
+  },
+  "metrics": {
+    "hole_corr": 0.8832153081893921,
+    "hole_mse": 0.06838837265968323,
+    "interp_corr": 0.952284574508667,
+    "interp_mse": 0.034346673637628555,
+    "floor_hole_corr": 0.648549497127533,
+    "floor_interp_corr": 0.9739804863929749,
+    "rot_hole_corr": 0.8873232007026672,
+    "rot_interp_corr": 0.9476476311683655,
+    "feature_drift": 1.8332579135894775,
+    "gate_mean": 0.3574313223361969,
+    "params": 220787,
+    "nodes": 162,
+    "edges": 1404,
+    "hole_nodes": 33
+  },
+  "history": [
+    0.528889000415802,
+    0.11889179795980453,
+    0.1498410552740097,
+    0.14416375756263733,
+    0.11285682022571564
+  ]
+}
