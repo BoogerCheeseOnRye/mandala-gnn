@@ -18,6 +18,10 @@ If `geom` wins by the margin the drawings show, the architecture has something t
 say about meshes. If it ties, the drawings results were about the drawings.
 
     python tools/mesh_field.py --shape ico --steps 800 --seeds 2
+
+Status: the rig is not stable across seeds yet. On the folded surface seed 0 trains
+and seed 1 collapses in both arms; do not read a single-seed number from this tool as
+a result. See "Mesh transfer on a folded surface" in docs/results.md.
     python tools/mesh_field.py --shape torus --arm geom --steps 200 --seeds 1
 
 Note what is *not* reused: `EdgeGeometry` in `mandalanet.graph` is 2D (`atan2` on
@@ -341,6 +345,7 @@ def main() -> None:
                             "both", "all"])
     p.add_argument("--steps", type=int, default=800)
     p.add_argument("--seeds", type=int, default=2)
+    p.add_argument("--seed-start", type=int, default=0)
     p.add_argument("--dim", type=int, default=64)
     p.add_argument("--depth", type=int, default=3)
     p.add_argument("--blocks", type=int, default=2)
@@ -369,7 +374,7 @@ def main() -> None:
     else:
         arms = [a.arm]
     rows = {}
-    for seed in range(a.seeds):
+    for seed in range(a.seed_start, a.seed_start + a.seeds):
         for arm in arms:
             a.seed = seed
             res = run(a.shape, arm, a)

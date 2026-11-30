@@ -747,26 +747,37 @@ Level 2 here is a 17x17 sheet (289 vertices); the held-out patch is centred on t
 crease so it straddles it. `--beta 12`, 600 steps, dim 64, identical parameter
 counts (220,529).
 
-| arm | hole r | interp r |
-|---|---|---|
-| `geom` (RBF + tangent azimuth + normal agreement + dihedral, gate) | 0.573 | **0.996** |
-| `plain` (length RBF only, gate) | 0.013 | -0.113 |
-| neighbour-mean floor | **0.717** | **0.952** |
+| arm | seed | hole r | interp r |
+|---|---|---|---|
+| `geom` | 0 | 0.573 | **0.996** |
+| `geom` | 1 | 0.017 | **-0.004** |
+| `plain` | 0 | 0.013 | -0.113 |
+| `plain` | 1 | 0.107 | -0.246 |
+| neighbour-mean floor | -- | **0.717** | **0.952** |
 
-This is the first mesh number worth keeping:
+**It does not reproduce, and that is the result of this section.** Seed 1 collapses
+for *both* arms -- `geom` 0.996 -> -0.004, `plain` -0.113 -> -0.246 -- so the run
+that cleared the floor was one lucky initialisation, not an effect of the features.
+A second attempt at seed 1 with `lr=1e-3` instead of 3e-3 also fails (-0.140), so it
+is not a learning-rate artefact either. Mean over two seeds for `geom` is
+0.496 +- 0.500, which is not a number anyone should quote.
 
-* **The candidate clears the floor where the control is nowhere.** On random gaps
-  `geom` reaches 0.996 against a floor of 0.952, with `plain` at -0.113. Filling a
-  gap without geometry is failing outright; filling it with geometry is beating a
-  one-hop average on a field that a one-hop average does not own.
-* **The crease-straddling hole is unsolved by both.** 0.573 against a floor of
-  0.717, i.e. neither arm reaches the average. Inside a contiguous patch over the
-  fold, the model has to reconstruct which side of the crease it is on with no
-  observed value nearby, and six blocks at dim 64 do not get there.
-* The separation between arms is not a parameter-count artefact: both arms carry
-  the same gate and the same 220,529 weights, and only the six geometry channels
-  differ.
+What can be said and what cannot:
 
-Still one seed, one surface, one beta. The next runs are torus and sheet at two
-seeds, plus a deeper stack for the crease hole; none are done, and this stays a
-direction until they are.
+* **Cannot: that the mesh features transfer.** The one run that beat the floor
+  (0.996 against 0.953) was seed 0 only. Seed 1 does not train at all, in either
+  arm, at either learning rate. So the honest statement is that this benchmark is
+  not yet a measurement, and last turn's write-up of it as a result was wrong.
+* **Can: the crease barrier works as a benchmark design.** It lowers the
+  neighbour-mean floor on the hole from 0.954 (icosphere) to 0.717 and keeps
+  random-gap filling at 0.953 -- there is real headroom in the target, which is
+  what the previous field lacked.
+* **Can: the two arms are matched.** Same gate, same 220,529 weights, six
+  geometry channels apart. Whatever the run does, it is not a parameter-count
+  artefact.
+
+The blocker is training stability on 289 nodes with 30 % of them removed each step,
+not the feature comparison. What to try next, cheapest first: 1200 steps at seed 1
+to separate slow convergence from collapse; a per-graph standardisation of the
+target instead of a global one; ten-step warmup; and only then the second surface.
+Until a second seed trains, this section stays a negative result about the rig.

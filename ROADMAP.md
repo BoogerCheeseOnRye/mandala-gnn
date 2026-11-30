@@ -986,11 +986,13 @@ like capability rather than bias.
 does what this paragraph asked for -- icosphere/torus/sheet, kNN edges, a diffusion
 field solved on the mesh, a held-out patch, mesh-native edge features against
 length-only -- and its first icosphere run separates the arms (0.878 against -0.020
-interp r, matched parameters). **A second version has headroom.** On a folded sheet with a crease-barrier
-diffusion operator, `geom` reaches 0.996 interp r against a floor of 0.952 and a
-control at -0.113, with identical parameter counts; the crease-straddling hole is
-still unsolved by both arms (0.573 against a 0.717 floor). One seed, one surface,
-one beta -- a direction with a floor it can clear, not yet a transfer result. See `docs/results.md` for the
+interp r, matched parameters). **A second version has headroom, and an unstable rig.** The crease-barrier fold
+lowers the neighbour-mean floor to 0.717 (hole) and 0.953 (random gaps), so there is
+finally a target a local average does not own. But only seed 0 trains: `geom` reaches
+0.996 there and -0.004 at seed 1, with `lr=1e-3` also failing at seed 1. Two seeds
+average 0.496 +- 0.500. So the mesh comparison is **blocked on training stability**,
+not on features, and the next step is the rig (warmup, per-graph target scaling, a
+longer run at the failing seed) before any second surface. See `docs/results.md` for the
 three bugs that came before the number. The paragraph below is what it replaced, kept
 so the change is visible.
 vertices of a generated surface (icosphere, torus, a perturbed sheet), edges from
