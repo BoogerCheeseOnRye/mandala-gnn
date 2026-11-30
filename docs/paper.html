@@ -61,7 +61,10 @@
             mesh with a square grid changes r by less than 0.01, while removing the edge features
             or the edge gate collapses reconstruction. We release the checkpoint, the four
             drawings and a live browser demo in which the topology and the gates are visible
-            while inference runs.
+            while inference runs. Trained to convergence at 1600 steps the same architecture
+            reaches r = 0.987 ± 0.001 (MSE 0.00037), and the graph's contribution is a
+            dose-response in the size of the hole: with half the drawing held out it still
+            reaches r = 0.944, where the same nodes with the edges deleted fall to 0.114.
           </p>
         </div>
 
@@ -129,11 +132,15 @@
               <thead><tr><th>Run</th><th>wedge r ↑</th><th>wedge MSE ↓</th></tr></thead>
               <tbody>
                 <tr class="hl"><td>hex mesh, 400 steps (this demo)</td><td>0.904</td><td>0.00268</td></tr>
+                <tr><td>hex mesh, 1600 steps, 3 seeds</td><td>0.987 ± 0.001</td><td>0.00037</td></tr>
+                <tr><td>half the drawing held out, 1600 steps</td><td>0.944</td><td>—</td></tr>
+                <tr><td>same nodes, edges deleted, 1600 steps</td><td>0.538 ± 0.001</td><td>—</td></tr>
+                <tr><td>half held out, edges deleted, 1600 steps</td><td>0.114</td><td>—</td></tr>
                 <tr><td>hex mesh, 2 seeds</td><td>0.896</td><td>0.00280</td></tr>
                 <tr><td>same nodes, rewired edges</td><td>0.878</td><td>0.00325</td></tr>
                 <tr><td>square grid mesh</td><td>0.960</td><td>0.00235</td></tr>
                 <tr><td>star mandala + rings (61 nodes)</td><td>0.742</td><td>0.00553</td></tr>
-                <tr><td>no edges (spatial pooling only)</td><td>0.730</td><td>0.01770</td></tr>
+                <tr><td>no edges on a grid (196 vs 203 nodes)</td><td>0.730</td><td>0.01770</td></tr>
                 <tr><td>strict MLP, depth 1, no edges</td><td>0.000</td><td>0.02860</td></tr>
                 <tr><td>mean-patch floor</td><td>—</td><td>0.01536</td></tr>
               </tbody>
@@ -142,6 +149,15 @@
               The grid “win” is a tiling artefact. With circular patches, hex (0.989) and square
               grid (0.990) are indistinguishable, and the no-edge control falls to 0.882 —
               the lattice is not the source of the gain.
+            </p>
+            <p>
+              The graph's worth is a dose-response in the size of the hole. Holding the nodes and
+              the patches fixed and deleting only the edges (<code>--drop-edges</code>): 0.987
+              against 0.538 at a 45° sector, 0.944 against 0.114 at half the drawing. The more the
+              task needs information to travel across it, the more the graph is worth — the shape a
+              mechanism claim should take. The earlier “no edges” row above is the weaker control:
+              it is a grid with its edges removed, a different node set, and it understates the
+              effect by half.
             </p>
 
             <table class="paper-table small">
