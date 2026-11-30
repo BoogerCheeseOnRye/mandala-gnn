@@ -4,6 +4,7 @@
 **Paper:** https://boogercheeseonrye.github.io/mandala-gnn/paper.html  
 **Weights:** https://huggingface.co/BoogerCheeseOnRye/mandala-gnn  
 **Sweeps:** https://huggingface.co/datasets/BoogerCheeseOnRye/mandala-gnn-ablations
+**What did not work:** [docs/negatives.md](docs/negatives.md) — the closed lines, the numbers that killed them, and the method errors caught by re-running
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)

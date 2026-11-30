@@ -9,6 +9,9 @@ The do-nothing predictor (predict the mean visible patch at every hidden cell)
 scores **wedge MSE 0.0154** on the hex-tessellation drawing and **0.0208** on the
 star mandala.
 
+The dead ends are collected separately, with the numbers that closed them and the method
+errors behind them: [negatives.md](negatives.md).
+
 ## Main runs
 
 | drawing | mesh | nodes / edges | wedge r | wedge MSE | mean-patch MSE |
