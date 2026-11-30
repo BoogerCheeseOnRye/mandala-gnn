@@ -92,11 +92,11 @@ table is the one from branch A.
 
 ### E. Stress-test the headline claim (started)
 The rebuttal a reviewer will write: "your no-edges control is crippled, a global-mixing
-model would match you". `--global-edges` answers it: all-pairs attention scores 0.910
-against the lattice's 0.919 at 400 steps (`runs/global-*`), so relation matters and locality
-does not. Remaining: the same comparison at 1600 steps (11 min per seed), and one more
-drawing. If both hold, the claim is "relational mixing", which is weaker than "the lattice"
-and true.
+model would match you". `--global-edges` answers it: all-pairs ties at 400 steps
+(0.910 vs 0.919) and falls behind at 650 (0.938 vs 0.966) at 6.5x the cost per step
+(`runs/global*`, `runs/base650-*`). So relational mixing is necessary, its *shape* is
+nothing, but its *locality* is not free either. Remaining: a second seed for the 650-step
+all-pairs arm, and the 1600-step comparison (~11 min per seed, does not fit one command).
 
 ## 4. Order
 

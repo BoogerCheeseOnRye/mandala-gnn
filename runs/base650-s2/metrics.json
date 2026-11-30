@@ -1,0 +1,90 @@
+{
+  "config": {
+    "drawing": "drawings/hex-tessellation.jpg",
+    "mesh": "hex",
+    "task": "recon",
+    "dim": 64,
+    "depth": 3,
+    "blocks": 2,
+    "heads": 4,
+    "harmonics": 4,
+    "rbf_bins": 8,
+    "cell": 0.125,
+    "dropout": 0.1,
+    "edge_gate": true,
+    "round_patches": false,
+    "drop_edges": false,
+    "global_edges": false,
+    "mask_ratio": 0.2,
+    "n_sectors": 8,
+    "val_sector": 0,
+    "sparsity": 0.001,
+    "lr": 0.003,
+    "weight_decay": 0.005,
+    "steps": 650,
+    "loop": 1,
+    "loop_supervise": false,
+    "loop_stopgrad": false,
+    "seed": 2,
+    "out": "runs/base650-s2",
+    "threads": 2
+  },
+  "metrics": {
+    "train_mse": 0.0019882461056113243,
+    "val_mse": 0.0012969942763447762,
+    "wedge_mse": 0.0009534486453048885,
+    "val_corr": 0.987765908241272,
+    "wedge_corr": 0.966787576675415,
+    "mean_baseline_val_mse": 0.05074430629611015,
+    "mean_baseline_wedge_mse": 0.014067750424146652,
+    "gate_mean": 0.2291446179151535,
+    "level_weights": [
+      0.3333,
+      0.3333,
+      0.3333
+    ],
+    "depth_used": 3,
+    "params": 405342,
+    "nodes": 203,
+    "edges": 2092,
+    "seconds": 43.3
+  },
+  "history": [
+    [
+      0,
+      0.7882713675498962
+    ],
+    [
+      81,
+      0.011034524999558926
+    ],
+    [
+      162,
+      0.0032954164780676365
+    ],
+    [
+      243,
+      0.0025369562208652496
+    ],
+    [
+      324,
+      0.0023658128920942545
+    ],
+    [
+      405,
+      0.0021423439029604197
+    ],
+    [
+      486,
+      0.001818168442696333
+    ],
+    [
+      567,
+      0.001639565103687346
+    ],
+    [
+      648,
+      0.0015419225674122572
+    ]
+  ]
+}

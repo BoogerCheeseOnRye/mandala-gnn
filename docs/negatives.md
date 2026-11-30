@@ -35,9 +35,10 @@ variance, not signal. What matters is that *some* graph carries relative positio
 
 **Still true** (and this is the part that survived): removing the graph entirely costs 0.45
 of sector extrapolation at 1/8 held out and 0.83 at 1/2 (see `docs/results.md`,
-"the graph's contribution scales with the hole"). And the lattice is not even the cheapest
-way to get relational mixing: all-pairs attention reaches 0.910 against 0.919 at 400 steps
-(`runs/global-*`), so what matters is that *some* relation exists, at whatever cost.
+"the graph's contribution scales with the hole"). Nor is locality optional: dropping it
+entirely (`--global-edges`, all-pairs) ties at 400 steps (0.910 vs 0.919) and falls behind
+at 650 (0.938 vs 0.966) at 6.5x the cost per step, so what matters is that a *local*
+relation exists -- the graph's shape is nothing, but its locality is not.
 
 ## 3. A tangent frame per vertex, for meshes: cannot be anchored
 

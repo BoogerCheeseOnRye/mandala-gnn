@@ -1184,33 +1184,38 @@ Validation stays at 0.992 across all three settings, which is worth keeping in v
 metric that used to be the headline cannot tell the difference between a model that
 extrapolates half a drawing and one that does not.
 
-## Does global mixing replace the graph? Yes, and it sharpens the claim, 2026-11-30
+## Does global mixing replace the graph? No -- and it earns the lattice its keep, 2026-11-30
 
 The obvious objection to the result above is that the no-edges control is crippled by
 construction: of course a model that cannot see another node cannot extrapolate, and a
 model with *global* mixing would match the local graph without needing a lattice at all.
 `--global-edges` makes the same architecture all-pairs (41,209 edges against 2,092), same
-nodes, same patches. Honeycomb, 400 steps, held-out 1/8 sector:
+nodes, same patches, same block. Honeycomb, held-out 1/8 sector:
 
-| arm (400 steps) | held-out sector | edges | time |
-|---|---|---|---|
-| local hex lattice | **0.919 +- 0.011** (3 seeds) | 2,092 | 99 s |
-| all-pairs (`--global-edges`) | **0.910 +- 0.002** (2 seeds: 0.909 / 0.912) | 41,209 | 161 s |
-| no edges | 0.110 +- 0.223 | 0 | 51 s |
+| steps | local hex lattice | all-pairs | edges | seconds |
+|---|---|---|---|---|
+| 400 | **0.919 +- 0.011** (3 seeds) | 0.910 +- 0.002 (2 seeds) | 2,092 / 41,209 | 29 / 161 |
+| 650 | **0.9659 +- 0.0057** (3 seeds) | 0.9382 (1 seed) | 2,092 / 41,209 | 40 / 259 |
 
-**Global mixing matches the local lattice**, inside the seed spread. So the honest claim is
-not "locality is what matters" -- it is that **relational mixing between nodes is what
-matters, and any graph that carries relative position does the job.** That is the same
-conclusion the rewired control gave from the other direction (rewired 0.981 against hex
-0.987 at 1600 steps), arriving from a completely different ablation.
+The objection is half right, and the half it gets wrong is the interesting part. Global
+mixing **ties** the lattice early (0.910 against 0.919 at 400 steps, inside the seed
+spread), then **falls behind** as training continues: 0.938 against 0.966 at 650, a gap of
+0.028 against a base sd of 0.006. Each all-pairs edge starts uninformed, so 20x the edges
+mean 20x the things to learn; the lattice's locality is a prior, and the prior pays off
+with more steps.
 
-What the lattice buys is efficiency, not capability: the same accuracy at 20x fewer edges
-and 1.6x less time. In a pipeline where the graph is cheap to construct (it is, for a
-drawing) that is the argument for the lattice; the moment a full attention layer is
-affordable, the lattice stops mattering.
+What the lattice buys is therefore **efficiency in both senses**:
+* 20x fewer edges for the same accuracy (`2092` against `41209`);
+* 6.5x less time per step (0.06 s against 0.40 s), so at equal wall clock the all-pairs
+  arm has run about a sixth as far and is thousands of steps behind;
+* and, once training is long enough to matter, better accuracy outright.
 
-Caveat: this is a 400-step comparison, and everything in this repo that was compared at 400
-steps has later moved at 1600. The direction of the conclusion is safe -- the three arms
-span 0.11 to 0.92 and the ordering cannot reverse -- but the exact equality of hex and
-all-pairs at convergence is not yet measured. `--global-edges` at 1600 steps is the open
-run (about 11 minutes per seed).
+That makes the earlier claim *stronger* than the one I first wrote down here. The honest
+statement is not "any relation will do" but: **relational mixing is necessary, and a local
+graph is the cheap form of it that also learns faster.** The rewired control says the
+graph's *shape* is not the asset (0.981 against 0.987); this says a graph with no locality
+at all is not free either.
+
+Caveats, both real: the 650-step all-pairs arm is a **single seed**, and the two arms use
+the same *steps*, not the same wall clock (equal wall clock favours the lattice by more,
+not less). The 1600-step all-pairs run is ~11 minutes per seed and has not been done.

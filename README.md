@@ -111,9 +111,10 @@ Held-out 45° sector of `hex-tessellation`, 400 steps, two seeds, square patches
   **1/4 → 0.974**, **1/2 → 0.944 vs 0.114** (`runs/sector*`, `runs/matched-*`). Removing
   half the drawing costs the full model 0.043 and the graph-less one 0.424. The star
   mandala replicates on its own 61-node lattice (0.999 vs 0.683), and random rewiring
-  still ties the honeycomb (0.981): it is the graph's *existence*, not its shape. All-pairs
-  attention (`--global-edges`) matches the lattice too — 0.910 against 0.919 at 400 steps,
-  with 20× the edges — so locality buys efficiency, not capability.
+  still ties the honeycomb (0.981): it is the graph's *existence*, not its shape. Dropping
+  locality entirely (`--global-edges`, 41,209 edges) ties at 400 steps (0.910 vs 0.919)
+  and falls behind at 650 (0.938 vs 0.966), at 6.5× the cost per step — a graph with no
+  locality is not free, it is just a slower way to learn the same thing.
 * The grid's 6-point win disappears with disc patches (0.989 hex, 0.990 grid,
   `runs/abl-round`), so that was patch tiling, not topology.
 
