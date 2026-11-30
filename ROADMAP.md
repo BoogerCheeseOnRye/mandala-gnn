@@ -823,10 +823,18 @@ while carrying 53 % fewer parameters. So the line is now: **`--loop 2
 than a wider single pass, better `val_mse`). It is depth, not recurrence magic --
 but it is efficient depth, which is the part worth keeping.
 
-**Still one drawing.** Before this is called a result it should reproduce on
-`star-8-mandala`, where the single pass is already at 0.96 and a loop has little
-room. If it does not reproduce there, the honest write-up is "one drawing, one
-lead".
+**The second drawing did not reproduce it.** `star-8-mandala` on `rings8`, same
+protocol (`runs/loop-star8`): loop 1 0.952 +- 0.029, loop 2 0.940 +- 0.027, loop 2
++ supervision 0.968 +- 0.022. The plain loop reverses sign; supervision is
+nominally best and inside the spread.
+
+So, by this section's own kill criterion, **the loop is not an architecture
+result**. It stays in the code as a knob (`--loop`, `--loop-supervise`,
+`--loop-stopgrad`), the honeycomb table stays as the argument for when it is worth
+trying, and the default stays `loop=1`. What would reopen it: a third drawing where
+supervision-on-loop wins outside the spread, or a training budget where the
+honeycomb gain survives (400 steps is short and this is a small model). Neither is
+promised here.
 
 ## 3D: centre-out shells (planned)
 

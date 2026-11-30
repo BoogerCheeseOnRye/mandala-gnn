@@ -574,5 +574,32 @@ wider control while using 35 % fewer parameters and beating it on `val_mse`.
 
 So the two readings hold at once, and both should be written down: **the loop is
 depth, not a sequence of answers**, and **it is a cheap way to buy that depth**.
-One drawing, two seeds, 400 steps. That is a lead worth following to the star-8
-mandala before it is called a result.
+### The second drawing, and the answer
+
+`star-8-mandala` on `rings8` (41 nodes), same protocol, `runs/loop-star8`:
+
+| variant | wedge r | wedge MSE | val MSE |
+|---|---|---|---|
+| loop 1 | 0.952 +- 0.029 | 0.00208 | 0.01760 |
+| loop 2 | 0.940 +- 0.027 | 0.00261 | 0.01758 |
+| loop 2 + supervision | **0.968 +- 0.022** | **0.00140** | 0.01831 |
+
+**The plain loop does not reproduce.** On the 203-cell honeycomb a second shared
+pass gained +0.026 r; on this 41-node radial drawing it loses 0.012, which is
+inside the spread either way. The only variant that stays ahead is
+supervision-on-loop (+0.016, MSE down a third), and with spreads of +-0.022 to
++-0.029 that is a lead, not a finding.
+
+So the verdict for the whole loop line, on two drawings:
+
+* mechanism: it is **depth** (a stop-gradient kills the gain; supervision does
+  not rescue it);
+* price at equal compute: **good on the honeycomb** (0.947 against 0.914 / 0.924
+  for unshared controls that carry 53 % more parameters);
+* generality: **not established**. It reverses sign on the second drawing at
+  400 steps.
+
+Which means the honest configuration note is: `--loop 2 --loop-supervise` is the
+variant to try if you want a wedge number, and `loop=1` stays the default because
+one drawing is not a rule. If the loop is ever claimed, this table is the thing
+that has to be beaten.

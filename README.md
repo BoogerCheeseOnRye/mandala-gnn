@@ -145,8 +145,10 @@ depth: at roughly equal compute it beats an unshared stack with 53 % more
 parameters (0.914 for double blocks, 0.924 for a wider single pass, against
 0.947 shared at 405k). `--loop 2 --loop-supervise` is the variant to use -- it
 beats one pass on both axes and carries 35 % fewer parameters than a wider
-single pass with better `val_mse`. Defaults stay at `loop=1` so existing
-checkpoints keep their meaning. One drawing, two seeds: a lead, not a law.
+single pass with better `val_mse`. On the second drawing it does not hold up:
+loop 2 loses 0.012 on the star-8 mandala (inside the spread) and only
+supervision-on-loop stays ahead. Defaults stay at `loop=1`; the honeycomb table is
+the argument for when the loop is worth trying, not a general claim.
 
 ### 3D lattices: tried, not adopted
 
