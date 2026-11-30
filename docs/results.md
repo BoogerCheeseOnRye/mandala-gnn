@@ -913,3 +913,45 @@ where `relpos` loses 0.28.** That would be the SecMesh argument (a surrogate tha
 works on a mesh in any pose). The defect blocking it is diagnosed above, the failing
 selection rule is not fixed, and until it is, `drift` in this tool's output is the
 number that says whether an arm's features are actually invariant.
+
+## Invariance, measured, 2026-11-30
+
+The three failed frames made the point that invariance has to be *built*, not
+claimed. So there is now an `inv` arm with no frame at all: RBF length, plus the
+edge's in-plane versus normal split, normal agreement, and signed dihedral. Every
+term is unchanged by a rigid rotation by construction, and the tool now reports
+`drift` (max feature change under a rotation of the same mesh) for every arm.
+
+Folded sheet, `beta 12`, 1200 steps, `model.eval()`, 220,529 weights in each arm:
+
+| arm | seeds | hole r | interp r | **rotated** interp r | drift |
+|---|---|---|---|---|---|
+| `inv` (frame-free) | 2 | 0.310 | **0.988** | **0.988** | 1.5e-06 |
+| `relpos` (world displacement) | 1 | **1.000** | 0.999 | 0.723 | 1.80 |
+| `geom` (world-anchored frame) | 1 | 0.600 | 0.999 | 0.375 | 2.00 |
+| `plain` (distance only) | 1 | 0.000 | 0.000 | 0.000 | 0.00 |
+| neighbour-mean floor | -- | 0.717 | 0.953 | -- | -- |
+
+This is the trade-off, measured rather than argued:
+
+* **Invariance is real and free of cost under pose.** `inv` loses nothing when the
+  mesh is rotated: 0.988 before, 0.988 after, two seeds, drift at float noise. That
+  is what the azimuth frame was *supposed* to deliver and never did.
+* **Invariance costs position.** `inv` cannot fill the crease-straddling hole (0.310)
+  where `relpos` scores 1.000, because the only thing that can answer "which side of
+  the fold is this node on" is a coordinate. It still clears the interp floor (0.988
+  against 0.953) and beats the distance-only control out of sight.
+* **World-coordinate features are not pose-robust.** Under a rotation the model never
+  saw, `relpos` keeps 72 % of its score and `geom` 38 %. For a mesh that arrives in
+  an arbitrary pose -- which is every mesh in a real pipeline -- that is the number
+  that matters, not the in-distribution one.
+
+For a mesh surrogate the rule that falls out of these rows: **if the target is
+position-dependent, carry coordinates; if it is a pose-independent field, or the
+input pose is arbitrary and unlabelled, carry invariants.** Doing both is the obvious
+next architecture (invariant features for the field, relative displacement for the
+position), and it is not built.
+
+Open: seed 1 for `relpos` and `geom`, a second surface, and the crease hole for `inv`
+with a deeper stack. One seed per arm is enough to see a 0.28 gap and not enough to
+publish one.

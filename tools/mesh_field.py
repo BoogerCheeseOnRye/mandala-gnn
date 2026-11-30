@@ -214,6 +214,21 @@ def edge_features(pos: torch.Tensor, nrm: torch.Tensor, edge_index: torch.Tensor
         pad = torch.zeros((rel.shape[0], extra - rel.shape[1]))
         return torch.cat([rbf, rel, pad], -1)
     ni, nj = nrm[src], nrm[dst]
+    if arm == "inv":
+        # No frame at all, and therefore genuinely invariant: how much of the edge
+        # is in the tangent plane versus along the normal, plus the fold. Every
+        # quantity below is unchanged by a rigid rotation of the whole mesh.
+        #
+        # A per-vertex tangent frame was tried three times and cannot be anchored
+        # canonically: on a symmetric mesh the neighbour offsets cancel, so any
+        # selection rule is tie-unstable under float noise (see docs/results.md).
+        along = (d * ni).sum(-1, keepdim=True).abs() / r.clamp(min=1e-9)
+        agree = (ni * nj).sum(-1, keepdim=True)
+        fold = (torch.cross(ni, nj, dim=-1) * (d / r.clamp(min=1e-9))).sum(-1, keepdim=True)
+        inplane = (1.0 - along ** 2).clamp(min=0.0).sqrt()
+        inv = torch.cat([inplane, along, agree, fold], -1)
+        pad = torch.zeros((inv.shape[0], extra - inv.shape[1]))
+        return torch.cat([rbf, inv, pad], -1)
     # NOTE: this frame is anchored to a *world* axis, so the azimuth harmonics are
     # NOT rotation invariant -- measured change of 2.0 under a rigid transform.
     # Two attempts at a covariant frame failed (see docs/results.md, "Known
@@ -278,6 +293,8 @@ def run(shape: str, arm: str, args) -> dict:
         feats = "plain"
     elif arm.startswith("relpos"):
         feats = "relpos"
+    elif arm.startswith("inv"):
+        feats = "inv"
     else:
         feats = "geom"
     gate = not arm.endswith("nogate")
@@ -371,8 +388,9 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--shape", default="ico", choices=sorted(SHAPES))
     p.add_argument("--arm", default="both",
-                   choices=["geom", "plain", "relpos", "geom_nogate",
-                            "plain_nogate", "relpos_nogate", "both", "all"])
+                   choices=["geom", "plain", "relpos", "inv", "geom_nogate",
+                            "plain_nogate", "relpos_nogate", "inv_nogate",
+                            "both", "all"])
     # 600 steps does not converge on the folded surface (one seed collapses to the
     # mean); 1200 reproduces at +-0.002 across seeds. Do not lower this to save time.
     p.add_argument("--steps", type=int, default=1200)
@@ -402,8 +420,8 @@ def main() -> None:
     if a.arm == "both":
         arms = ["geom", "plain"]
     elif a.arm == "all":
-        arms = ["geom", "plain", "relpos", "geom_nogate", "plain_nogate",
-                "relpos_nogate"]
+        arms = ["geom", "plain", "relpos", "inv", "geom_nogate", "plain_nogate",
+                "relpos_nogate", "inv_nogate"]
     else:
         arms = [a.arm]
     rows = {}

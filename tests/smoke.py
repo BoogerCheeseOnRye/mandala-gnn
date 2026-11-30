@@ -340,6 +340,17 @@ def main() -> None:
     assert float(_fg[:, 8:12].abs().max()) > 0.1   # the frame is not all zeros
     print("ok: mesh field tool (surface, diffusion field, mesh-native features)")
 
+    # the invariant arm has to be invariant. This is the check that was missing
+    # when the azimuth frame was (wrongly) described as rotation invariant.
+    _R = torch.tensor([[0.6, -0.8, 0.0], [0.8, 0.6, 0.0], [0.0, 0.0, 1.0]])
+    _fi = _mf.edge_features(_p2, _n2, _e2, "inv")
+    _fr = _mf.edge_features(_p2 @ _R.T, _n2 @ _R.T, _e2, "inv")
+    _drift = float((_fr - _fi).abs().max())
+    assert _drift < 1e-4, f"inv arm is not rotation invariant: {_drift}"
+    _fg2 = _mf.edge_features(_p2 @ _R.T, _n2 @ _R.T, _e2, "geom")
+    assert float((_fg2 - _fg).abs().max()) > 0.5   # documented defect, not silent
+    print(f"ok: mesh features (inv is invariant to {_drift:.1e}, geom is frame-dependent)")
+
     print("\nall smoke tests passed")
 
 

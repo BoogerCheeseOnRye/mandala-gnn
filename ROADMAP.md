@@ -1008,7 +1008,16 @@ rotation of the same mesh leaves `relpos` at 0.723 of its 0.999 interp r and `ge
 invariant is the one that breaks worst. The only arm with zero drift (`plain`) scores
 0.000, so invariance alone proves nothing.
 
-**The claim to test is now sharp.** Make the frame covariant, assert `drift < 1e-5` in
+**The claim is now tested, with a frame-free arm.** `inv` -- RBF length plus in-plane
+vs normal split, normal agreement and dihedral, no frame at all -- scores interp r
+0.988 and keeps 0.988 under a rigid rotation (two seeds, drift 1.5e-06), while
+`relpos` keeps 0.723 of 0.999 and the old `geom` arm 0.375 of 0.999. `inv` cannot fill
+the position-dependent crease hole (0.310 against 1.000 for `relpos`), which is the
+trade-off in one line: **invariants buy pose robustness, coordinates buy position.**
+The obvious next architecture -- invariants for the field plus relative displacement
+for the position -- is not built.
+
+**The old claim to test, kept for the record:** Make the frame covariant, assert `drift < 1e-5` in
 the smoke test, then re-run this table: if `geom` holds ~0.999 under rotation while
 `relpos` loses 0.28, invariance is demonstrated and it is the SecMesh argument (a
 surrogate valid at any pose). Two covariant rewrites failed already; the failing
