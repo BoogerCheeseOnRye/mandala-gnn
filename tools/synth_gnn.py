@@ -80,6 +80,10 @@ def main() -> None:
     p.add_argument("--mask-max", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default="runs/synth-gnn")
+    p.add_argument("--resume", action="store_true",
+                   help="continue from out/model.pt at the step it recorded; "
+                        "the schedule and RNG are restored, so two resumed chunks "
+                        "of a 9000-step run match one uninterrupted run")
     p.add_argument("--drop-edges", action="store_true",
                    help="strip the lattice's edges: matched no-graph control")
     p.add_argument("--sector", type=float, default=0.25,
@@ -97,12 +101,24 @@ def main() -> None:
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, cfg.steps,
                                                        eta_min=cfg.lr * 0.1)
     gen = torch.Generator().manual_seed(a.seed + 7)
+    start = 0
+    ckpt = os.path.join(a.out, "model.pt")
+    if a.resume and os.path.exists(ckpt):
+        ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+        model.load_state_dict(ck["state_dict"])
+        if "opt" in ck:                     # a checkpoint from before resume existed
+            opt.load_state_dict(ck["opt"])
+            sched.load_state_dict(ck["sched"])
+            gen.set_state(ck["gen_state"])
+            torch.set_rng_state(ck["rng_state"])
+            start = int(ck["step"]) + 1
+        print(f"resumed at step {start} of {a.steps}", flush=True)
     print(f"{model.n_params():,} params · {a.steps} steps · "
           f"{a.threads} threads", flush=True)
 
     t0 = time.time()
     history = []
-    for step in range(a.steps):
+    for step in range(start, a.steps):
         model.train()
         layout = LAYOUTS[step % len(LAYOUTS)]
         patches, coords, mesh = drawing(layout, TRAIN_SEED + step, drop=a.drop_edges)
@@ -125,8 +141,10 @@ def main() -> None:
             print(f"  step {step:4d} loss {float(loss.detach()):.4f} "
                   f"{time.time() - t0:5.0f}s", flush=True)
             # a restart should cost minutes, not the run
-            torch.save({"state_dict": model.state_dict(), "config": vars(cfg)},
-                       os.path.join(a.out, "model.pt"))
+            torch.save({"state_dict": model.state_dict(), "config": vars(cfg),
+                        "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "step": step, "gen_state": gen.get_state(),
+                        "rng_state": torch.get_rng_state()}, ckpt)
 
     # held-out drawings at a fixed 50% mask: the model has to interpolate
     model.eval()
@@ -161,8 +179,10 @@ def main() -> None:
     print(f"held-out 50% mask: model mse {val_mse:.4f} · "
           f"mean-patch {mean_mse:.4f} ({mean_mse / val_mse:.2f}x)", flush=True)
 
-    torch.save({"state_dict": model.state_dict(), "config": vars(cfg)}, 
-               os.path.join(a.out, "model.pt"))
+    torch.save({"state_dict": model.state_dict(), "config": vars(cfg),
+                "opt": opt.state_dict(), "sched": sched.state_dict(),
+                "step": a.steps - 1, "gen_state": gen.get_state(),
+                "rng_state": torch.get_rng_state()}, ckpt)
     metrics = {"config": vars(cfg), "params": model.n_params(),
                "history": history, "val_mse_50pct": val_mse,
                "sector_mse": sec_mse, "sector_r": sec_r, "val": val,

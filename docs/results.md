@@ -1282,11 +1282,32 @@ a limit.
 0.786), hex consistently hardest (0.449 -> 0.490), at both budgets. Different node counts
 and different sector content per layout; worth one run before it is called a finding.
 
-What would separate budget from data: a 6000-9000 step run, which does not fit the
-runtime available here (~4 min per 3000 steps on two threads). The command, for whoever
-has a longer window:
+### The 9000-step run: gains are strongly sublinear
 
-```bash
-.venv/bin/python tools/synth_gnn.py --steps 9000 --threads 8 --seed 0 \
-    --sector 0.25 --out runs/synth-budget9000-s0
-```
+This machine has **two cores** (`nproc` says 2; the harness default of 8 threads is
+oversubscribed and 25% slower), so 9000 steps is ~12 minutes and does not fit one command.
+`tools/synth_gnn.py --resume` restores weights, optimiser, scheduler and RNG state from
+`out/model.pt`, so the run was chained across three commands and is equivalent to one
+uninterrupted run (`runs/synth-budget9000-s0`, seed 0):
+
+| steps | sector r | sector MSE | hex | rings | chart |
+|---|---|---|---|---|---|
+| 1500 | 0.567 | 0.0220 | 0.449 | 0.537 | 0.716 |
+| 3000 | 0.615 | 0.0196 | 0.490 | 0.569 | 0.786 |
+| 9000 | **0.655** | **0.0174** | 0.528 | 0.619 | 0.819 |
+| in-distribution, same architecture | 0.987 | -- | -- | -- | -- |
+
+The gain per 1500 steps falls from **0.048** (1500 -> 3000) to **0.010** (3000 -> 9000). At
+that rate 0.9 is a 10^5-step run, and 0.987 is not a question of budget at all.
+
+So the transfer gap is **not** primarily optimisation time, which is what the 1500 -> 3000
+step doubling alone could not tell. What it actually is, this run does not separate: the
+candidates are capacity (405k parameters for a whole generator's distribution), breadth of
+data per step (one layout per step, so most steps teach one of three geometries), or the
+task itself (a quarter of an unseen drawing is genuinely hard). The honest state is: not
+budget, and the next lever is data breadth per step.
+
+One robust secondary observation: the **layout ordering is stable over a 6x budget change**
+-- chart easiest (0.716 -> 0.819), hex hardest (0.449 -> 0.528). That survives every budget
+so far and is still unexplained; node counts and sector content per layout are the obvious
+suspects, and it is one run to check.

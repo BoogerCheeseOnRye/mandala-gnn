@@ -104,9 +104,11 @@ synthetic eval seeds: graph 0.571 +- 0.004 against 0.426 +- 0.005 on unseen draw
 the control below the mean-patch floor. Mechanism transfers; competence does not (0.571
 against 0.987 in-distribution). Doubling the budget to 3000 steps gives 0.615 with every
 layout improving and the training loss still falling, so the transfer number is a lower
-bound rather than a ceiling -- unfinished training, not (only) missing data. Next: a
-6000-9000 step run, which needs a longer window than one command here allows, then the
-layout ordering (chart easiest, hex hardest at both budgets).
+bound rather than a ceiling -- unfinished training, not (only) missing data. The 9000-step run is now done (chained with the new `--resume`):
+0.567 -> 0.615 -> 0.655, with the per-1500-step gain falling 0.048 -> 0.010. So the gap is
+not budget; the candidates left are capacity, one-layout-per-step data breadth, and task
+difficulty. The lever to pull is data breadth. Separate observation, robust over a 6x
+budget: chart is easiest, hex hardest -- one run to explain.
 
 ## 4. Order
 
