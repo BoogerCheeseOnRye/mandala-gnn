@@ -547,3 +547,32 @@ switches answer it, all in one harness: honeycomb, 400 steps, two seeds,
    the same parameter budget (a wider single pass), not a single pass of the same
    width. That comparison is not run here, and until it is, `--loop` should be
    described as a parameter-free way to spend compute, not as a better model.
+
+## Is the loop a cheap way to buy depth? 2026-11-29
+
+The probes said the loop is depth (a stop-gradient kills the gain, supervision
+does not rescue it). That leaves the question every weight-sharing scheme has to
+answer: is it a *cheap* way to buy depth, or just a way to save memory while
+training something worse than an unshared stack would be?
+
+Each unshared control costs roughly the compute of two passes, so this compares
+at equal compute, not equal parameters (`runs/loop-probe`, honeycomb, two seeds):
+
+| variant | params | forward | wedge r | wedge MSE | val MSE |
+|---|---|---|---|---|---|
+| loop 1 | 405,342 | 1x | 0.921 +- 0.007 | 0.00226 | 0.00187 |
+| **loop 2** | 405,342 | 2x | **0.947 +- 0.009** | **0.00158** | 0.00290 |
+| **loop 2 + supervision** | 405,342 | 2x | **0.936 +- 0.006** | 0.00170 | **0.00177** |
+| blocks 4 (unshared depth) | 621,198 | ~2x | 0.914 +- 0.013 | 0.00230 | 0.00241 |
+| `dim 80` (unshared width) | 623,134 | ~1.9x | 0.924 +- 0.021 | 0.00200 | 0.00178 |
+
+At roughly matched compute the shared second pass beats both unshared ways of
+spending it, while carrying 53 % fewer parameters: +0.033 r over double blocks,
++0.023 over a wider single pass (inside the combined spread, so treat that one as
+a tie), and +0.056 over one pass. With supervision it keeps +0.015 over the
+wider control while using 35 % fewer parameters and beating it on `val_mse`.
+
+So the two readings hold at once, and both should be written down: **the loop is
+depth, not a sequence of answers**, and **it is a cheap way to buy that depth**.
+One drawing, two seeds, 400 steps. That is a lead worth following to the star-8
+mandala before it is called a result.

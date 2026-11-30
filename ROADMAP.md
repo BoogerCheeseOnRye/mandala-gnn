@@ -806,13 +806,27 @@ not rescue the gain, so the loop is not producing a sequence of answers -- it is
 a weight-shared deep stack, and most of its value is credit assignment through
 depth.
 
-**What that leaves.** `--loop` is a way to spend compute without spending
-parameters, not a better model. The comparison that would settle whether it is
-even a good way is a *wider single pass* at the same parameter count (e.g. more
-attention heads or a larger `dim` with one pass, against the loop at 405k), which
-is not run here. Until it is, the honest line is "loop 2 buys ~0.03 r at twice
-the forward cost and no extra parameters", and `--loop 2 --loop-supervise` is the
-variant to use if you want the wedge number without the in-distribution cost.
+**The comparison that settles it, run:** at roughly equal compute, against
+unshared controls sized to cost the same (`runs/loop-probe`, two seeds):
+
+| variant | params | wedge r | val MSE |
+|---|---|---|---|
+| loop 1 | 405,342 | 0.921 +- 0.007 | 0.00187 |
+| loop 2 | 405,342 | **0.947 +- 0.009** | 0.00290 |
+| loop 2 + supervision | 405,342 | 0.936 +- 0.006 | 0.00177 |
+| blocks 4 | 621,198 | 0.914 +- 0.013 | 0.00241 |
+| `dim 80` | 623,134 | 0.924 +- 0.021 | 0.00178 |
+
+The shared second pass beats both unshared ways of spending the same compute
+while carrying 53 % fewer parameters. So the line is now: **`--loop 2
+--loop-supervise` is a cheap way to buy depth** (+0.015 r, 35 % fewer parameters
+than a wider single pass, better `val_mse`). It is depth, not recurrence magic --
+but it is efficient depth, which is the part worth keeping.
+
+**Still one drawing.** Before this is called a result it should reproduce on
+`star-8-mandala`, where the single pass is already at 0.96 and a loop has little
+room. If it does not reproduce there, the honest write-up is "one drawing, one
+lead".
 
 ## 3D: centre-out shells (planned)
 

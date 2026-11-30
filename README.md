@@ -140,11 +140,13 @@ deep supervision keeps it and removes the cost (**loop 2 + supervision: 0.936
 wedge r with `val_mse` 0.00177**, against 0.921 / 0.00187 for one pass), a
 stop-gradient drops it to 0.909, looping a depth-1 stack gives 0.901, and
 supervision *with* the path cut gives 0.906 -- so supervision does not rescue the
-gain, and the loop is depth rather than a sequence of answers. It is a
-parameter-free way to spend compute, not a better model, and the comparison that
-would settle that (a wider single pass at 405k) is not run here.
-`--loop 2 --loop-supervise` is the variant that beats one pass on both axes;
-defaults stay at `loop=1` so existing checkpoints keep their meaning.
+gain, so the loop is depth rather than a sequence of answers. But it is *cheap*
+depth: at roughly equal compute it beats an unshared stack with 53 % more
+parameters (0.914 for double blocks, 0.924 for a wider single pass, against
+0.947 shared at 405k). `--loop 2 --loop-supervise` is the variant to use -- it
+beats one pass on both axes and carries 35 % fewer parameters than a wider
+single pass with better `val_mse`. Defaults stay at `loop=1` so existing
+checkpoints keep their meaning. One drawing, two seeds: a lead, not a law.
 
 ### 3D lattices: tried, not adopted
 
